@@ -1,0 +1,35 @@
+Đây là series mới: nhật ký sửa lỗi. Mỗi tập mình kể lại những lỗi có thật mà mình gặp khi làm app lồng tiếng video: nó trông như thế nào, vì sao xảy ra, và sửa ra sao.
+Tập đầu tiên có ba lỗi. Cả ba đều thuộc loại khó chịu nhất: lúc bị lúc không. Bấm tải lại trang, hoặc đợi một lát, là tự hết.
+Loại lỗi này rất dễ bị bỏ qua, vì thử lại thì chạy. Nhưng người dùng gặp lần đầu sẽ nghĩ app hỏng. Nên mình sẽ đi từng lỗi một, theo đúng ba bước: triệu chứng, nguyên nhân, cách sửa.
+Lỗi thứ nhất. Buổi sáng mở web lên, trang đầu tiên báo lỗi năm trăm, tức là lỗi phía máy chủ. Tải lại trang thì mọi thứ bình thường.
+Muốn hiểu lỗi này, cần biết hai khái niệm. Thứ nhất là cơ sở dữ liệu, nơi app cất tài khoản, video và kịch bản. App của mình dùng Neon, một dịch vụ cơ sở dữ liệu trên mây.
+Neon có một điểm hay để tiết kiệm tiền: khi không ai dùng trong vài phút, nó tự đi ngủ. Lúc ngủ, nó cắt hết các đường kết nối đang mở.
+Khái niệm thứ hai là bể kết nối. Mỗi lần mở một kết nối mới tới cơ sở dữ liệu khá tốn thời gian, nên app giữ sẵn vài kết nối trong một cái bể. Cần thì lấy ra dùng, xong thì trả lại.
+Bạn hình dung như giữ sẵn vài cuộc gọi điện thoại chưa cúp máy. Cần hỏi gì là nói luôn, khỏi bấm số lại.
+Giờ ghép hai chuyện lại. Đêm qua Neon đi ngủ và cúp máy hết. Nhưng bể kết nối của app không hề biết, nó vẫn nghĩ mấy cuộc gọi kia còn sống.
+Sáng ra có người vào web. App lấy một kết nối trong bể, nói vào đó, và không ai nghe. Thế là lỗi năm trăm. App nhận ra và bỏ các kết nối hỏng, nên lần tải lại sau nó mở kết nối mới, và chạy bình thường.
+Còn một cái bẫy nhỏ nữa. Khi lỗi xảy ra giữa chừng, phiên làm việc với cơ sở dữ liệu bị kẹt ở trạng thái hỏng. Chính trang báo lỗi cũng cần đọc cơ sở dữ liệu để biết ai đang đăng nhập, nên nó cũng nổ theo.
+Cách sửa có ba phần, mỗi phần chỉ vài dòng. Một: trước khi dùng một kết nối, thử nói a lô một tiếng. Không ai trả lời thì bỏ kết nối đó, mở cái mới.
+Hai: kết nối nào giữ quá khoảng năm phút thì tự bỏ, không đợi tới lúc nó chết. Ba: khi có lỗi, dọn sạch phiên làm việc trước, rồi mới vẽ trang báo lỗi.
+Bài học từ lỗi này: thứ gì mình cất sẵn để dùng lại, thì phải có cách kiểm tra nó còn dùng được không trước khi tin.
+Lỗi thứ hai. Mình thêm một tính năng cần một bảng mới trong cơ sở dữ liệu. Chạy lệnh nâng cấp cơ sở dữ liệu thì nó từ chối, báo có nhiều đầu.
+Trước hết, migration là gì. Cơ sở dữ liệu cũng thay đổi theo app: thêm bảng, thêm cột. Mỗi lần thay đổi được ghi thành một file nhỏ gọi là migration, giống một bước trong công thức nấu ăn.
+Mỗi file có một mã riêng, và ghi rõ nó đứng sau bước nào. Nhờ vậy các file nối thành một chuỗi thẳng, từ bước đầu tiên tới bước mới nhất. Công cụ quản lý chuỗi này tên là Alembic.
+Bước mới nhất, không có bước nào đứng sau, được gọi là đầu chuỗi. Bình thường chuỗi chỉ có đúng một đầu, nên Alembic biết phải chạy tới đâu.
+Chuyện xảy ra là thế này. Mình làm hai tính năng song song, mỗi cái thêm một migration. File mới được đặt một mã trùng với một file đã có từ trước.
+Hai file cùng một mã, Alembic không phân biệt được. Chuỗi bị rẽ làm hai nhánh, có hai đầu. Nó không biết nên đi theo nhánh nào, nên dừng lại cho an toàn.
+Cách sửa thì đơn giản: đổi mã của file mới thành một mã chưa ai dùng, và cho nó đứng sau đúng bước mới nhất. Chuỗi lại thẳng, chỉ còn một đầu.
+Nhưng phần quan trọng hơn là chặn nó tái diễn. Mình viết thêm một bài kiểm thử tự động, đọc tất cả file migration và kiểm tra hai điều: không có mã nào trùng, và chuỗi chỉ có đúng một đầu. Lần sau lỡ tay, bài kiểm thử báo đỏ ngay trên máy, trước khi lên máy chủ.
+Tiện kể thêm một lỗi anh em với nó. Có lần mình đưa code mới lên trước khi nâng cấp cơ sở dữ liệu. Code mới đòi một bảng mà cơ sở dữ liệu chưa có, và web báo lỗi năm trăm một lúc. Thứ tự đúng là nâng cấp cơ sở dữ liệu trước, rồi mới đưa code lên.
+Lỗi thứ ba là lỗi mới nhất. Lồng tiếng xong một video, trang báo đã xong, nhưng trình phát đứng im ở không phút không giây. Dán lại đường link một lúc sau thì xem được.
+App của mình chạy việc nặng trên Modal, một dịch vụ cho thuê máy tính trên mây. File video được lưu trên một ổ đĩa dùng chung, gọi là volume, để máy xử lý và máy phục vụ web cùng đọc được.
+Điểm cần biết là ổ đĩa dùng chung này không đồng bộ ngay. Máy xử lý ghi file xong phải bấm lưu, gọi là commit, thì các máy khác mới thấy file đó.
+Giờ nhìn thứ tự các bước lúc job kết thúc. Bước một, ghi vào cơ sở dữ liệu rằng job đã xong. Bước hai, mới commit volume để đẩy file video ra.
+Giữa hai bước đó có một khe hở rất ngắn. Trang job cứ vài giây lại hỏi xem xong chưa. Nó thấy chữ xong, tải lại ngay và xin file video. Lúc đó file chưa được đẩy ra, nên máy chủ trả lỗi bốn trăm lẻ bốn, nghĩa là không tìm thấy.
+Trình phát video gặp lỗi một lần là đứng yên luôn, không tự thử lại. Vài giây sau file đã có, nhưng không ai xin lại nữa. Đó là lý do dán lại link thì chạy.
+Lỗi kiểu này gọi là tranh chấp thời điểm: hai việc chạy song song, đúng hay sai tùy việc nào về trước. Nó chỉ lộ ra khi chạy trên mây, nơi file và trạng thái nằm ở hai chỗ khác nhau.
+Cách sửa chính là đổi thứ tự: đẩy file ra trước, rồi mới báo xong. Khi trang nhìn thấy chữ xong thì file chắc chắn đã có. Nói gọn là: đừng báo xong khi chưa thật sự xong.
+Thêm một lớp phòng hờ: nếu trình phát vẫn gặp lỗi, nó tự thử lại tối đa năm lần, mỗi lần chờ lâu hơn một chút. Lớp này để chống những trục trặc mạng mà mình chưa lường trước.
+Tóm lại, ba lỗi, ba bài học. Kết nối cất sẵn có thể đã chết, nên kiểm tra trước khi dùng. Mã migration không được trùng, và hãy để bài kiểm thử canh giúp mình. Còn khi báo xong, hãy chắc là mọi thứ đã thật sự xong.
+Điểm chung của cả ba là chúng đều tự hết khi thử lại, nên rất dễ bị bỏ qua. Lần sau gặp một lỗi lúc bị lúc không, đừng chỉ tải lại trang. Hãy hỏi: hai phần nào trong hệ thống đang hiểu khác nhau về cùng một chuyện?
+Tập sau mình sẽ kể tiếp những lỗi khác. Nếu bạn từng gặp lỗi nào tương tự, kể cho mình nghe ở phần bình luận nhé.
