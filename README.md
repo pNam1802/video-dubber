@@ -2,8 +2,10 @@
 
 Tải lên một video, nhận lại video **đã lồng tiếng** (Việt, Anh, Nhật, Trung, Hàn) kèm phụ đề —
 giọng đọc liền mạch kiểu video review trên TikTok, có thể chọn giọng miễn phí, giọng AI có cảm
-xúc hoặc clone giọng của chính bạn. Hoặc dán một kịch bản, nhận lại file đọc mp3 hay **video
-Manhwa recap** có tranh minh hoạ vẽ tự động.
+xúc hoặc clone giọng của chính bạn. Hoặc dán một kịch bản, nhận lại file đọc mp3, **video
+Manhwa recap** có tranh minh hoạ vẽ tự động, video ghép clip stock hay **video giải thích** hoạt
+hình kiểu 3Blue1Brown. Với quản trị viên còn có **Xưởng kịch bản**: agent lên lộ trình series,
+nghiên cứu có nguồn, viết kịch bản, nhớ những gì các tập trước đã nói, rồi đăng thẳng lên YouTube.
 
 **Dùng thử:** https://pnam1802--video-dubber-web.modal.run
 
@@ -45,6 +47,32 @@ Manhwa recap** có tranh minh hoạ vẽ tự động.
 - **Manhwa recap:** AI đọc cả kịch bản, dựng storyboard với nhân vật cố định, vẽ tranh màu nước
   kiểu manhwa (Z-Image-Turbo) khoảng 6 giây một tranh, ghép thành video có zoom chậm trên nền mờ.
   Chọn kiểu nhân vật **Cô gái hướng dương** (mặc định) hoặc **Mơ màng**, có ảnh mẫu để xem trước.
+- **Video stock:** ghép clip quay sẵn từ Pixabay hợp với từng đoạn lời đọc — hợp nội dung kiến
+  thức, kỹ năng. Chỉ tốn CPU (bật khi có `PIXABAY_API_KEY`).
+- **Video giải thích** (chỉ admin): hoạt hình vẽ bằng Manim — tách token, attention, sơ đồ luồng,
+  khối code... đồng bộ theo từng câu đọc, có nhạc nền theo series.
+
+### Xưởng kịch bản (chỉ admin)
+
+Nơi làm các series video giải thích về AI cho kênh YouTube, từ ý tưởng tới lúc đăng:
+
+- **Lên lộ trình series** từ một chủ đề: tên series, văn phong, khán giả, danh sách tập kèm mục
+  tiêu và ý chính. Sửa được tên, mô tả series bất cứ lúc nào.
+- **Mỗi tập đi qua 3 bước viết → dịch → chốt:** agent nghiên cứu bằng Google Search (ghi chú kèm
+  **nguồn thật**), viết dàn ý + kịch bản tiếng Việt + câu hỏi tự kiểm tra, tự soát lỗi (sai kỹ
+  thuật, lặp tập trước, câu khó đọc), dịch sang tiếng Anh theo đúng bảng thuật ngữ, rồi chốt tập.
+- **Trí nhớ series:** văn phong, bảng thuật ngữ và tóm tắt các tập đã chốt đi kèm mọi bước viết —
+  tập 7 biết tập 3 đã giải thích embedding bằng ví dụ nào, dịch "attention" ra sao.
+- **Ý tưởng mỗi ngày:** 7h sáng agent đọc tin AI trên web (ưu tiên nguồn tiếng Trung như 机器之心,
+  量子位, Zhihu, Bilibili), chọn 3–6 ý tưởng hợp lộ trình, không trùng tập đã làm; mọi link đều
+  là link tìm được thật. Bấm **Tìm ngay** với chủ đề tự gõ, hoặc biến một ý tưởng thành tập mới.
+- **Làm video ngay trong tập:** phân cảnh (mỗi cảnh xem thử 15 giây), chọn giọng AI hoặc **tự
+  thu giọng** từng đoạn bằng mic, tạo video tiếng Việt và tiếng Anh.
+- **Đăng YouTube:** kết nối kênh một lần, soạn gói đăng (tiêu đề, mô tả, thẻ, chương mục theo mốc
+  thật của lời đọc, phụ đề Việt/Anh, thumbnail tự vẽ) rồi tải lên, tự thêm vào danh sách phát của series (tạo mới được ngay trong
+  Xưởng). Video lên ở chế độ riêng tư, có thể hẹn giờ công khai.
+- Giao diện: danh sách series dạng lưới thẻ có tiến độ; mỗi series có tab **Các tập / Ý tưởng /
+  Trí nhớ**; mỗi tập có tab **Tổng quan / Kịch bản / Video / Đăng YouTube**.
 
 ### Tài khoản & tiện ích
 
@@ -247,8 +275,43 @@ chủ dự án có quyền sử dụng.
   (cả hai OFL, `core/fonts/`). Chỉ tốn CPU (~35–90 giây render cho mỗi cảnh 7 giây, 720p hay 1080p
   như nhau; 3 cảnh song song — `EXPLAINER_WORKERS`). Nhạc nền tuỳ chọn theo series (người dùng tự tải
   lên): lặp cho đủ dài, nhỏ, tự hạ khi có giọng đọc (sidechain).
+- [`core/stock_footage.py`](core/stock_footage.py) — chế độ **Video stock**: Gemini (lỗi thì
+  DeepSeek) chia kịch bản thành cảnh ~5 giây, viết 2–3 cụm từ khoá tả *hình ảnh cụ thể* ("person
+  writing checklist", không phải "discipline"), tìm clip trên Pixabay (cache 24 giờ theo điều khoản
+  API), tải bản 1280×720 về volume để dùng lại, cắt/lặp cho vừa cảnh rồi nối. Chỉ dùng CPU.
+- **Cảnh viết tay cho từng tập** ([`core/episodes/`](core/episodes/README.md)): tập nào cần hình
+  riêng thì có một module `sXeYY.py` với `BOARD` (câu bắt đầu → hàm vẽ) và các hàm Manim nhận
+  mốc thời gian từng câu (`sc.at(i)`), dùng chung mảnh ghép trong `_kit.py`, kèm hàm `thumbnail()`
+  cho YouTube. Xem trước trên máy, không tốn Modal:
+  `python scripts/preview_episode.py s1e01 [--only tên_cảnh | --board | --thumb --lang en]`.
 - Các chế độ ảnh cũ (`none`, `few`, `scenes`, `manga`) vẫn nhận qua API/CLI nếu gửi tường minh.
   Vẽ ảnh hỏng thì job vẫn xong với mp3 và báo lý do.
+
+## Xưởng kịch bản
+
+- [`core/studio.py`](core/studio.py) — logic LLM, không đụng database (nhận/trả dict, test được
+  không cần Flask). Các bước: `plan_series` → `research` (Gemini + Google Search, giữ nguồn) →
+  `write_script` → `review_script` → `translate` → `wrap_up`. Gemini lỗi thì DeepSeek. Kịch bản
+  nhắm 1.100–1.500 từ (~8–10 phút đọc), series tối đa 30 tập.
+- **Trí nhớ** nằm trong bảng `Series` (văn phong, bảng thuật ngữ) và `Episode` (tóm tắt từng tập
+  đã chốt), ghép lại bằng `memory_context()` cho mọi bước viết — không phụ thuộc phiên chat. Series
+  vài chục tập vẫn vừa ngữ cảnh của Gemini nên chưa cần tìm kiếm vector.
+- [`core/ideas.py`](core/ideas.py) — agent hai bước: `search` (Gemini có Google Search viết ghi
+  chú, kèm nguồn web thật) rồi `pick` (chọn ý tưởng, chỉ được trỏ tới nguồn của bước trước theo số
+  thứ tự nên không bịa link). Chạy hằng ngày bằng `modal.Cron("0 7 * * *", timezone="Asia/Ho_Chi_Minh")`
+  (`daily_ideas` trong `modal_app.py`), lưu vào bảng `Idea`.
+- [`app/studio.py`](app/studio.py) — trang `/quan-tri/xuong-kich-ban` và API `/api/studio/...`.
+  Mỗi bước LLM chạy nền (`Composer.run_studio` trên Modal, thread khi chạy local) vì có thể lâu hơn
+  giới hạn 150 giây của web; trang hỏi lại trạng thái qua `Series.task` / `Episode.task`.
+- [`core/recorded_voice.py`](core/recorded_voice.py) — giọng tự thu: mỗi đoạn kịch bản một bản thu,
+  cắt thành từng câu tại chỗ ngắt hơi (ffmpeg `silencedetect`, chọn chỗ lặng gần vị trí ước lượng
+  theo số ký tự) để phụ đề và hình vẫn khớp từng câu, rồi đi chung đường ghép với giọng AI.
+- [`core/youtube.py`](core/youtube.py) + [`app/youtube.py`](app/youtube.py) — YouTube Data API v3
+  gọi thẳng bằng `requests`. OAuth "offline" một lần, refresh token lưu DB đã mã hoá (Fernet, khoá
+  suy ra từ `FLASK_SECRET_KEY`). Tải video, gắn phụ đề (`captions.insert`), đặt thumbnail, thêm
+  vào playlist. Project Google Cloud chưa qua audit thì video qua API bị khoá riêng tư, nên mặc
+  định đăng `private` (kèm `publishAt` nếu hẹn giờ). Cần bật YouTube Data API v3, thêm redirect URI
+  `.../quan-tri/youtube/callback` và hai scope `youtube.upload`, `youtube.force-ssl`.
 
 ## Công nghệ
 
@@ -256,7 +319,8 @@ chủ dự án có quyền sử dụng.
 - faster-whisper (dự phòng openai-whisper) + torch
 - DeepSeek / OpenAI (openai SDK), Gemini (google-genai)
 - VieNeu-TTS, Chatterbox-Turbo, edge-tts, Gemini TTS, gTTS, pydub
-- Z-Image-Turbo (vẽ tranh), Pillow (dựng khung recap/manga)
+- Z-Image-Turbo (vẽ tranh), Pillow (dựng khung recap/manga), Manim (video giải thích)
+- Pixabay API (clip stock), YouTube Data API v3, Gemini + Google Search (nghiên cứu, ý tưởng)
 - Flask, SQLAlchemy, Alembic; Postgres (Neon) khi chạy trên Modal
 - Modal (GPU T4 + L40S + CPU), Tailwind CSS
 
@@ -271,6 +335,10 @@ chủ dự án có quyền sử dụng.
 	  jobs.py           điều phối job (thread local / Modal), ghi tiến trình vào DB
 	  voices.py         lưu / kiểm tra giọng mẫu clone của người dùng
 	  admin.py          thống kê, quản lý người dùng, trạng thái hệ thống
+	  studio.py         Xưởng kịch bản: trang, API, chạy nền các bước agent
+	  youtube.py        kết nối kênh YouTube (OAuth)
+	  permissions.py    require_role / require_admin
+	  storage.py        đồng bộ Volume (commit / reload)
 	  quota.py          hạn mức theo người dùng
 	  mailer.py         email báo trạng thái job
 	  cli.py            flask create-admin, flask set-role
@@ -289,8 +357,17 @@ chủ dự án có quyền sử dụng.
 	  script_images.py  storyboard + ảnh minh hoạ cho kịch bản
 	  recap.py, manga.py dựng video Manhwa recap / trang manga
 	  image_client.py   gọi Z-Image-Turbo (container GPU ImageGenerator)
+	  stock_footage.py  Video stock từ clip Pixabay
+	  explainer.py      Video giải thích (Manim); explainer_scene.py chứa các bố cục chung
+	  episodes/         cảnh Manim viết tay cho từng tập (sXeYY.py + kịch bản sXeYY_vi.txt)
+	  studio.py         agent viết kịch bản series (lộ trình, nghiên cứu, viết, soát, dịch, chốt)
+	  ideas.py          agent tìm ý tưởng mỗi ngày
+	  recorded_voice.py giọng tự thu: cắt bản thu từng đoạn thành từng câu
+	  youtube.py        tải video, phụ đề, thumbnail, playlist lên YouTube
+	  fonts/            Be Vietnam Pro, JetBrains Mono (OFL)
 	  voices/           file mẫu của giọng Nora và Narrator
 	scripts/            make_voice_previews.py — tạo file nghe thử giọng
+	                    preview_episode.py — xem trước cảnh viết tay của một tập trên máy
 	static/voices/      file nghe thử từng giọng
 	assets/             nguồn Tailwind, file Blender của hình hero trang giới thiệu
 	demo/               video demo (xem mục Demo)
@@ -373,10 +450,11 @@ cần, `max_containers=1`, tắt sau 60 giây rảnh):
 | Container | GPU | Việc |
 |---|---|---|
 | `Dubber` | T4 | Whisper + dịch (giai đoạn 1) |
-| `Composer` | CPU | giọng đọc, ghép video, đọc kịch bản (giai đoạn 2) |
+| `Composer` | CPU | giọng đọc, ghép video, đọc kịch bản (giai đoạn 2), các bước agent của Xưởng |
 | `VoiceCloner` | T4 | VieNeu-TTS (tiếng Việt, clone giọng) |
 | `EnglishCloner` | T4 | Chatterbox-Turbo (tiếng Anh, clone giọng) |
 | `ImageGenerator` | L40S | Z-Image-Turbo vẽ tranh cho Đọc kịch bản |
+| `daily_ideas` | CPU | cron 7h sáng (giờ VN): tìm ý tưởng mới cho các series |
 
 Ba ràng buộc của Modal quyết định toàn bộ thiết kế:
 
@@ -400,6 +478,9 @@ Các bước, chạy một lần:
 	    DATA_DIR=/data \
 	    DEEPSEEK_API_KEY=... \
 	    GEMINI_API_KEY=...
+
+Tuỳ chọn thêm vào secret: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (đăng nhập Google và kết
+nối YouTube), `PIXABAY_API_KEY` (Video stock), `SMTP_*` + `APP_BASE_URL` (email báo job).
 
 Mỗi lần deploy:
 
@@ -536,7 +617,7 @@ Hạn mức mặc định (chỉnh bằng biến môi trường):
 
 ### Phase 7 — Test & CI ✅ (đã xong)
 
-- [x] **399 test pytest** trong `tests/`
+- [x] **535 test pytest** trong `tests/`
 - [x] API test với Flask test client, mỗi test một DB SQLite sạch
 - [x] Unit test phần lõi không cần Flask: fallback dịch, timeout lệnh ngoài, retry API
 - [x] GitHub Actions: chạy migration trên DB trống rồi chạy test, mỗi lần push
