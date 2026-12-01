@@ -1,394 +1,413 @@
-# Nora — Lồng tiếng video & đọc kịch bản bằng AI
+# Nora — AI video dubbing & script narration
 
-Tải lên một video, nhận lại video **đã lồng tiếng** (Việt, Anh, Nhật, Trung, Hàn) kèm phụ đề —
-giọng đọc liền mạch kiểu video review trên TikTok, có thể chọn giọng miễn phí, giọng AI có cảm
-xúc hoặc clone giọng của chính bạn. Hoặc dán một kịch bản, nhận lại file đọc mp3, **video
-Manhwa recap** có tranh minh hoạ vẽ tự động, video ghép clip stock hay **video giải thích** hoạt
-hình kiểu 3Blue1Brown. Với quản trị viên còn có **Xưởng kịch bản**: agent lên lộ trình series,
-nghiên cứu có nguồn, viết kịch bản, nhớ những gì các tập trước đã nói, rồi đăng thẳng lên YouTube.
+Upload a video and get back a **dubbed** version (Vietnamese, English, Japanese, Chinese, Korean)
+with subtitles — a smooth, continuous voice-over in the style of TikTok review videos, using a
+free voice, an expressive AI voice, or a clone of your own voice. Or paste a script and get back
+an mp3 narration, a **Manhwa recap video** with auto-generated illustrations, a stock-footage
+video, or a 3Blue1Brown-style **animated explainer**. Admins also get the **Script Studio**: an
+agent that plans a series, researches with real sources, writes scripts, remembers what earlier
+episodes said, and publishes straight to YouTube.
 
-**Dùng thử:** https://pnam1802--video-dubber-web.modal.run
+**Live demo:** https://pnam1802--video-dubber-web.modal.run
 
-## Sản phẩm làm được gì
+## What it does
 
-### Lồng tiếng video
+### Video dubbing
 
-- **Lồng tiếng tự động:** nhận dạng lời nói, dịch, tạo giọng đọc và ghép lại vào video gốc.
-  Video 11 phút xử lý xong trong khoảng 4–5 phút với giọng miễn phí; giọng Gemini lâu hơn
-  (khoảng 10 phút) do giới hạn 10 request/phút của Gemini TTS.
-- **Nhiều cặp ngôn ngữ:** video nói tiếng Anh, Việt, Nhật, Trung, Hàn (hoặc tự nhận biết); dịch
-  sang tiếng Việt, Anh, Nhật, Trung, Hàn — gồm cả chiều **Việt → Anh**.
-- **Dịch tự nhiên cho mọi chủ đề** (phim, truyện, vlog, bài giảng...): trước khi dịch, AI đọc
-  hiểu cả transcript (tóm tắt nội dung + bảng từ lóng/tên riêng) nên xưng hô và tên riêng nhất
-  quán cả video. Hai kiểu dịch: **Tự nhiên** hoặc **Bản địa hoá** (đổi câu đùa, tiếng lóng sang
-  meme quen thuộc của nước đích).
-- **Duyệt lời thoại trước khi tạo giọng:** sửa câu nghe nhầm/dịch chưa ưng, hoặc bấm dịch lại
-  từng câu (vẫn hiểu ngữ cảnh cả video) — giọng đọc và video được tạo đúng theo bản đã duyệt.
-- **Nhiều giọng đọc, nghe thử ngay trong form:**
-  - Tiếng Việt mặc định (VieNeu-TTS, mã nguồn mở): giọng **Nora** và 6 giọng Việt có sẵn.
-  - Tiếng Anh mặc định (Chatterbox-Turbo, mã nguồn mở): giọng **Narrator** kể chuyện và 1 giọng
-    nữ có sẵn.
-  - **Clone giọng của bạn** (VieNeu cho tiếng Việt, Chatterbox cho tiếng Anh) từ 3–15 giây ghi
-    âm — tải file lên hoặc **thu bằng mic** ngay trên trang.
-  - Miễn phí (edge-tts): HoaiMy, NamMinh, Vivienne, Seraphina (nữ), Florian (nam); đích tiếng
-    Anh dùng Aria/Guy.
-  - Có cảm xúc (Gemini TTS): Leda (nữ), Charon (nam) — đọc hồi hộp, nhấn nhá theo nội dung.
-- **Đọc liền mạch:** đọc trọn câu, nghỉ ngắn và đều giữa các câu, không có khoảng lặng dài; câu
-  cuối luôn được đọc hết (giữ khung hình cuối nếu cần).
-- **Tua nhanh hình ở khoảng lặng** (bật sẵn, tối đa 2×): giọng Việt thường ngắn hơn lời gốc, nên
-  thay vì để khoảng nghỉ, hình được tua cho khớp giọng — giọng vẫn đọc ở tốc độ tự nhiên.
-- **Âm lượng chuẩn mạng xã hội:** đầu ra chuẩn hoá về −14 LUFS như YouTube/TikTok.
-- **Phụ đề** song ngữ, chỉ ngôn ngữ đích, chỉ ngôn ngữ gốc hoặc không phụ đề; tải về dạng `.srt`.
+- **Automatic dubbing:** speech recognition, translation, voice synthesis and muxing back into
+  the original video. An 11-minute video finishes in about 4–5 minutes with a free voice; Gemini
+  voices take longer (about 10 minutes) because Gemini TTS is limited to 10 requests/minute.
+- **Many language pairs:** source speech in English, Vietnamese, Japanese, Chinese, Korean (or
+  auto-detect); target Vietnamese, English, Japanese, Chinese, Korean — including
+  **Vietnamese → English**.
+- **Natural translation for any genre** (films, stories, vlogs, lectures...): before translating,
+  the LLM reads the whole transcript (summary + glossary of slang and proper names), so forms of
+  address and names stay consistent across the video. Two styles: **Natural** or **Localized**
+  (jokes and slang swapped for memes familiar in the target culture).
+- **Review the dialogue before synthesis:** fix misheard or awkward lines, or re-translate a single
+  line (still with whole-video context) — the voice and video are built from the approved version.
+- **Many voices, with previews right in the form:**
+  - Vietnamese default (VieNeu-TTS, open source): the **Nora** voice plus 6 built-in Vietnamese voices.
+  - English default (Chatterbox-Turbo, open source): the storytelling **Narrator** voice plus one
+    built-in female voice.
+  - **Clone your own voice** (VieNeu for Vietnamese, Chatterbox for English) from 3–15 seconds of
+    audio — upload a file or **record with the mic** on the page.
+  - Free (edge-tts): HoaiMy, NamMinh, Vivienne, Seraphina (female), Florian (male); Aria/Guy for
+    English targets.
+  - Expressive (Gemini TTS): Leda (female), Charon (male) — suspenseful, emphasis that follows the content.
+- **Continuous delivery:** whole sentences, short even pauses, no long silences; the last
+  sentence is always read to the end (the final frame is held if needed).
+- **Speed up the picture during silences** (on by default, up to 2×): Vietnamese is usually shorter
+  than the source speech, so instead of leaving gaps the video is sped up to match the voice — the
+  voice itself stays at natural speed.
+- **Social-media loudness:** output is normalized to −14 LUFS like YouTube/TikTok.
+- **Subtitles:** bilingual, target only, source only, or none; downloadable as `.srt`.
 
-### Đọc kịch bản
+### Script narration
 
-- Dán văn bản (tối đa 20.000 ký tự, tiếng Việt hoặc Anh), chọn giọng (kể cả giọng clone), nhận
-  file **mp3 đọc liền mạch + phụ đề SRT** — đọc nguyên văn, không dịch.
-- **Manhwa recap:** AI đọc cả kịch bản, dựng storyboard với nhân vật cố định, vẽ tranh màu nước
-  kiểu manhwa (Z-Image-Turbo) khoảng 6 giây một tranh, ghép thành video có zoom chậm trên nền mờ.
-  Chọn kiểu nhân vật **Cô gái hướng dương** (mặc định) hoặc **Mơ màng**, có ảnh mẫu để xem trước.
-- **Video stock:** ghép clip quay sẵn từ Pixabay hợp với từng đoạn lời đọc — hợp nội dung kiến
-  thức, kỹ năng. Chỉ tốn CPU (bật khi có `PIXABAY_API_KEY`).
-- **Video giải thích** (chỉ admin): hoạt hình vẽ bằng Manim — tách token, attention, sơ đồ luồng,
-  khối code... đồng bộ theo từng câu đọc, có nhạc nền theo series.
+- Paste text (up to 20,000 characters, Vietnamese or English), pick a voice (cloned voices
+  included), get a **continuous mp3 + SRT subtitles** — read verbatim, no translation.
+- **Manhwa recap:** the LLM reads the whole script, builds a storyboard with fixed character
+  designs, paints manhwa-style watercolor images (Z-Image-Turbo) roughly one every 6 seconds, and
+  assembles a video with slow zoom over a blurred background. Choose the **Sunflower girl**
+  (default) or **Dreamy** character style, with sample images to preview.
+- **Stock footage:** matches Pixabay clips to each part of the narration — good for educational
+  and how-to content. CPU only (enabled when `PIXABAY_API_KEY` is set).
+- **Explainer video** (admin only): Manim animations — tokenization, attention, flow diagrams,
+  code blocks... synced sentence by sentence to the narration, with per-series background music.
 
-### Xưởng kịch bản (chỉ admin)
+### Script Studio (admin only)
 
-Nơi làm các series video giải thích về AI cho kênh YouTube, từ ý tưởng tới lúc đăng:
+Where the AI explainer series for the YouTube channel are made, from idea to upload:
 
-- **Lên lộ trình series** từ một chủ đề: tên series, văn phong, khán giả, danh sách tập kèm mục
-  tiêu và ý chính. Sửa được tên, mô tả series bất cứ lúc nào.
-- **Mỗi tập đi qua 3 bước viết → dịch → chốt:** agent nghiên cứu bằng Google Search (ghi chú kèm
-  **nguồn thật**), viết dàn ý + kịch bản tiếng Việt + câu hỏi tự kiểm tra, tự soát lỗi (sai kỹ
-  thuật, lặp tập trước, câu khó đọc), dịch sang tiếng Anh theo đúng bảng thuật ngữ, rồi chốt tập.
-- **Trí nhớ series:** văn phong, bảng thuật ngữ và tóm tắt các tập đã chốt đi kèm mọi bước viết —
-  tập 7 biết tập 3 đã giải thích embedding bằng ví dụ nào, dịch "attention" ra sao.
-- **Ý tưởng mỗi ngày:** 7h sáng agent đọc tin AI trên web (ưu tiên nguồn tiếng Trung như 机器之心,
-  量子位, Zhihu, Bilibili), chọn 3–6 ý tưởng hợp lộ trình, không trùng tập đã làm; mọi link đều
-  là link tìm được thật. Bấm **Tìm ngay** với chủ đề tự gõ, hoặc biến một ý tưởng thành tập mới.
-- **Làm video ngay trong tập:** phân cảnh (mỗi cảnh xem thử 15 giây), chọn giọng AI hoặc **tự
-  thu giọng** từng đoạn bằng mic, tạo video tiếng Việt và tiếng Anh.
-- **Đăng YouTube:** kết nối kênh một lần, soạn gói đăng (tiêu đề, mô tả, thẻ, chương mục theo mốc
-  thật của lời đọc, phụ đề Việt/Anh, thumbnail tự vẽ) rồi tải lên, tự thêm vào danh sách phát của series (tạo mới được ngay trong
-  Xưởng). Video lên ở chế độ riêng tư, có thể hẹn giờ công khai.
-- Giao diện: danh sách series dạng lưới thẻ có tiến độ; mỗi series có tab **Các tập / Ý tưởng /
-  Trí nhớ**; mỗi tập có tab **Tổng quan / Kịch bản / Video / Đăng YouTube**.
+- **Plan a series** from a topic: title, tone, audience, episode list with goals and key points.
+  Title and description can be edited at any time.
+- **Every episode goes through 3 steps — write → translate → finalize:** the agent researches with
+  Google Search (notes with **real sources**), writes an outline + Vietnamese script +
+  self-check questions, reviews itself (technical errors, repeating earlier episodes, hard-to-read
+  sentences), translates to English following the glossary, then finalizes the episode.
+- **Series memory:** tone, glossary and summaries of finalized episodes go into every writing step —
+  episode 7 knows which example episode 3 used to explain embeddings, and how "attention" was translated.
+- **Daily ideas:** at 7 a.m. the agent reads AI news on the web (preferring Chinese sources such as
+  机器之心, 量子位, Zhihu, Bilibili) and picks 3–6 ideas that fit the roadmap and don't duplicate
+  existing episodes; every link is one it actually found. Hit **Search now** with your own topic,
+  or turn an idea into a new episode.
+- **Make the video inside the episode:** scene breakdown (each scene has a 15-second preview), pick
+  an AI voice or **record your own voice** per paragraph with the mic, render Vietnamese and English videos.
+- **Publish to YouTube:** connect the channel once, prepare the upload package (title, description,
+  tags, chapters from the real narration timestamps, Vietnamese/English subtitles, auto-drawn
+  thumbnail), upload, and add it to the series playlist (which can be created right in the Studio).
+  Videos go up as private, with optional scheduled publishing.
+- UI: series shown as a card grid with progress; each series has **Episodes / Ideas / Memory**
+  tabs; each episode has **Overview / Script / Video / YouTube** tabs.
 
-### Tài khoản & tiện ích
+### Accounts & extras
 
-- Đăng nhập (kể cả Google), đổi mật khẩu, lịch sử có ảnh thu nhỏ, email báo khi job cần duyệt /
-  xong / lỗi, hạn mức theo người dùng, trang thống kê và quản lý người dùng cho quản trị viên.
+- Login (including Google), password change, history with thumbnails, email notifications when a
+  job needs review / finishes / fails, per-user quotas, and an admin dashboard with stats and user management.
 
 ## Demo
 
-### Giọng mặc định Nora + tua nhanh hình
+### Default Nora voice + picture speed-up
 
-Đoạn 2,5 phút bên dưới (cùng đoạn với phần so sánh giọng), giọng **Nora** (VieNeu-TTS), tua
-nhanh hình ở khoảng lặng: video còn **2:01**, **0/26** chỗ nghỉ ≥ 0,5 giây, giọng đọc tốc độ tự
-nhiên (không câu nào bị kéo giãn). Không tua hình thì cùng đoạn này có 21/26 chỗ nghỉ ≥ 0,5 giây.
+The 2.5-minute clip below (same clip as the voice comparison), **Nora** voice (VieNeu-TTS), picture
+sped up during silences: the video is now **2:01**, with **0/26** pauses ≥ 0.5 s, and the voice at
+natural speed (no sentence stretched). Without the speed-up the same clip has 21/26 pauses ≥ 0.5 s.
 
 https://github.com/user-attachments/assets/567150fb-4758-4072-bada-550afae19ce2
 
 File: [5_VieNeu_Nora_tua_hinh.mp4](demo/voices/5_VieNeu_Nora_tua_hinh.mp4)
 
-### So sánh giọng đọc
+### Voice comparison
 
-Cùng một đoạn 2,5 phút, dịch bằng DeepSeek, xếp giọng liền mạch — chỉ khác giọng đọc
-(mỗi job dịch riêng nên câu chữ có thể lệch nhau đôi chút). Xem bản gốc tiếng Anh trước để
-so sánh:
+The same 2.5-minute clip, translated with DeepSeek, continuous voice layout — only the voice differs
+(each job is translated separately, so the wording may vary slightly). Watch the English original first:
 
-| Video | Giọng | Khoảng lặng ≥ 0,8 giây | Chi phí giọng đọc |
+| Video | Voice | Silences ≥ 0.8 s | Voice cost |
 |---|---|---|---|
-| [0_Goc_tieng_Anh.mp4](demo/voices/0_Goc_tieng_Anh.mp4) | **Bản gốc tiếng Anh** | — | — |
-| [1_Gemini_Leda_nu.mp4](demo/voices/1_Gemini_Leda_nu.mp4) | Gemini Leda (nữ) | 0 | ≈ $0,035 |
-| [2_Gemini_Charon_nam.mp4](demo/voices/2_Gemini_Charon_nam.mp4) | Gemini Charon (nam) | 4 | ≈ $0,033 |
-| [3_Edge_HoaiMy_nu.mp4](demo/voices/3_Edge_HoaiMy_nu.mp4) | edge-tts HoaiMy (nữ) | 2 | Miễn phí |
-| [4_Edge_Florian_nam.mp4](demo/voices/4_Edge_Florian_nam.mp4) | edge-tts Florian (nam) | 4 | Miễn phí |
+| [0_Goc_tieng_Anh.mp4](demo/voices/0_Goc_tieng_Anh.mp4) | **English original** | — | — |
+| [1_Gemini_Leda_nu.mp4](demo/voices/1_Gemini_Leda_nu.mp4) | Gemini Leda (female) | 0 | ≈ $0.035 |
+| [2_Gemini_Charon_nam.mp4](demo/voices/2_Gemini_Charon_nam.mp4) | Gemini Charon (male) | 4 | ≈ $0.033 |
+| [3_Edge_HoaiMy_nu.mp4](demo/voices/3_Edge_HoaiMy_nu.mp4) | edge-tts HoaiMy (female) | 2 | Free |
+| [4_Edge_Florian_nam.mp4](demo/voices/4_Edge_Florian_nam.mp4) | edge-tts Florian (male) | 4 | Free |
 
-#### Bản gốc (tiếng Anh)
+#### Original (English)
 
-[▶ Xem video gốc](demo/voices/0_Goc_tieng_Anh.mp4)
+[▶ Watch the original](demo/voices/0_Goc_tieng_Anh.mp4)
 
-#### Gemini Leda (nữ)
+#### Gemini Leda (female)
 
 https://github.com/user-attachments/assets/7828d5d9-df73-46ab-b3ad-b27781d11006
 
-#### Gemini Charon (nam)
+#### Gemini Charon (male)
 
 https://github.com/user-attachments/assets/d5559380-e327-43c0-ba26-4cd37f28e76a
 
-#### edge-tts HoaiMy (nữ)
+#### edge-tts HoaiMy (female)
 
 https://github.com/user-attachments/assets/1e4878cf-9b97-4537-b8cb-7934fdbe94c7
 
-#### edge-tts Florian (nam)
+#### edge-tts Florian (male)
 
 https://github.com/user-attachments/assets/44b4492c-fca9-4ca0-a7fc-d7be3dc0026b
 
-> **Nguồn:** trích đoạn 7:30–10:00 của video *"Chap 6 — The Apocalypse Has Come"* thuộc kênh
-> **Manhwa Academy**. Bản quyền nội dung gốc thuộc về kênh và tác giả truyện. Đoạn trích chỉ dùng
-> để minh hoạ chất lượng lồng tiếng cho mục đích học tập/đồ án, không dùng thương mại; sẽ gỡ nếu
-> chủ sở hữu yêu cầu.
+> **Source:** excerpt 7:30–10:00 of *"Chap 6 — The Apocalypse Has Come"* from the **Manhwa
+> Academy** channel. Copyright of the original content belongs to the channel and the comic's
+> author. The excerpt is used only to illustrate dubbing quality for study / a university project,
+> not commercially, and will be removed at the owner's request.
 
-## Chi phí mỗi video
+## Cost per video
 
-Chỉ tính tiền gọi API (dịch + giọng đọc), cho video 11 phút (~14.000 ký tự tiếng Việt):
+API calls only (translation + voice), for an 11-minute video (~14,000 Vietnamese characters):
 
-| Trường hợp | Dịch | Giọng đọc | Tổng | Theo phút video |
+| Case | Translation | Voice | Total | Per video minute |
 |---|---|---|---|---|
-| **Rẻ nhất** — DeepSeek ngoài giờ cao điểm + edge-tts | ≈ $0,004 | $0 | **≈ $0,004** | ≈ $0,0004 |
-| DeepSeek giờ cao điểm + edge-tts | ≈ $0,0085 | $0 | **≈ $0,009** | ≈ $0,0008 |
-| DeepSeek + Gemini TTS (Flash-Lite) | ≈ $0,0085 | ≈ $0,09 | **≈ $0,10** | ≈ $0,009 |
-| **Đắt nhất** — DeepSeek lỗi, dịch bằng Gemini + Gemini TTS | ≈ $0,024 | ≈ $0,09 | **≈ $0,11** | ≈ $0,01 |
+| **Cheapest** — DeepSeek off-peak + edge-tts | ≈ $0.004 | $0 | **≈ $0.004** | ≈ $0.0004 |
+| DeepSeek peak hours + edge-tts | ≈ $0.0085 | $0 | **≈ $0.009** | ≈ $0.0008 |
+| DeepSeek + Gemini TTS (Flash-Lite) | ≈ $0.0085 | ≈ $0.09 | **≈ $0.10** | ≈ $0.009 |
+| **Most expensive** — DeepSeek fails, Gemini translation + Gemini TTS | ≈ $0.024 | ≈ $0.09 | **≈ $0.11** | ≈ $0.01 |
 
-- **Máy chủ** (Modal: GPU nhận dạng + CPU tạo giọng/ghép video) thêm khoảng **$0,015 / video**,
-  chưa kể container web chạy 24/7.
-- Giờ cao điểm DeepSeek: 01:00–04:00 và 06:00–10:00 UTC (8–11h, 13–17h giờ Việt Nam), thứ Hai–Sáu;
-  ngoài giờ đó giá một nửa.
-- **Từ 01/01/2027** Gemini TTS và `gemini-3.6-flash` tăng giá gấp đôi → trường hợp đắt nhất
-  khoảng $0,23/video. DeepSeek + edge-tts không đổi.
-- Chi phí thật của từng job hiện trên trang job ("Chi phí máy chủ", "Chi phí dịch"). Hoá đơn:
+- **Compute** (Modal: GPU for recognition + CPU for voice/muxing) adds about **$0.015 / video**,
+  not counting the always-on web container.
+- DeepSeek peak hours: 01:00–04:00 and 06:00–10:00 UTC, Monday–Friday; half price outside them.
+- **From 2027-01-01** Gemini TTS and `gemini-3.6-flash` double in price → the most expensive case
+  becomes about $0.23/video. DeepSeek + edge-tts is unchanged.
+- The real cost of each job is shown on the job page ("Compute cost", "Translation cost"). Bills:
   DeepSeek platform, [Google AI Studio](https://aistudio.google.com) → Billing, Modal → Usage.
 
-## Cách dùng
+## How to use
 
-**Lồng tiếng video**
+**Video dubbing**
 
-1. Đăng nhập, chọn video (MP4, MOV, AVI, MKV, WEBM).
-2. **Ngôn ngữ:** kiểm tra "Video đang nói" (mặc định tự nhận biết), bấm thẻ ngôn ngữ ở "Dịch sang".
-3. **Giọng đọc:** chọn một thẻ giọng (bấm ▶ để nghe thử). Chọn "Giọng của bạn" thì tải hoặc thu
-   giọng mẫu ngay tại đó.
-4. "Tuỳ chọn thêm" (không bắt buộc): phụ đề, âm thanh gốc (mặc định 0%), độ chính xác, kiểu dịch,
-   tua hình; Whisper, công cụ dịch và API key riêng nằm trong "Thiết lập kỹ thuật".
-5. Bấm **Bắt đầu lồng tiếng**. Khi dịch xong, job dừng ở bước **Duyệt lời thoại** — sửa câu
-   nếu cần rồi bấm **Xác nhận, tạo giọng đọc**.
-6. Tải video và phụ đề ở trang kết quả; khung lời thoại bên cạnh tô câu đang đọc, bấm để tua.
+1. Log in and pick a video (MP4, MOV, AVI, MKV, WEBM).
+2. **Language:** check "Video language" (auto-detect by default), click a language card under "Translate to".
+3. **Voice:** pick a voice card (click ▶ to preview). If you choose "Your voice", upload or record
+   a sample right there.
+4. "More options" (optional): subtitles, original audio level (0% by default), accuracy,
+   translation style, picture speed-up; Whisper, translator and your own API keys are under
+   "Technical settings".
+5. Click **Start dubbing**. Once translation is done the job pauses at **Review dialogue** — edit
+   lines if needed, then click **Confirm and generate voice**.
+6. Download the video and subtitles from the result page; the transcript panel highlights the
+   current line, click a line to seek.
 
-**Đọc kịch bản:** vào mục **Đọc kịch bản** trên sidebar, dán văn bản, chọn ngôn ngữ, giọng và
-kiểu nhân vật, bấm bắt đầu. Kết quả (video recap hoặc mp3 + SRT) nằm trong Lịch sử như job video.
+**Script narration:** open **Script narration** in the sidebar, paste the text, pick language,
+voice and character style, and start. The result (recap video or mp3 + SRT) appears in History
+like a video job.
+
+> The web UI is in Vietnamese.
 
 ---
 
-# Phần kỹ thuật
+# Technical details
 
 ## Pipeline
 
-1. Tách âm thanh bằng ffmpeg.
-2. Nhận dạng giọng nói bằng Whisper (faster-whisper, dự phòng openai-whisper), lấy mốc thời gian
-   từng từ và tách thành câu trọn vẹn. Video nói tiếng Việt luôn dùng `large-v3-turbo` (model nhỏ
-   nghe "bà chị" thành "3 chị" rồi dịch sai theo).
-3. **Đọc hiểu:** LLM đọc cả transcript, viết tóm tắt + bảng từ lóng/tên riêng, lưu vào job
-   (`translation_notes`) để cả lúc "dịch lại câu này" vẫn có ngữ cảnh. Prompt dịch cũng được báo
-   transcript là bản nhận dạng tự động, có thể nghe nhầm.
-4. Dịch theo lô bằng DeepSeek (mặc định), lỗi thì lùi sang Gemini rồi OpenAI; mỗi lô kèm các câu
-   đã dịch ngay trước làm ngữ cảnh. Kiểu dịch `natural` hoặc `localized` (bản địa hoá).
-5. Dừng chờ người dùng duyệt lời thoại.
-6. Tạo giọng đọc (VieNeu / Chatterbox / edge-tts / Gemini TTS / gTTS) và xếp liền mạch lên dòng
-   thời gian.
-7. Tua nhanh hình ở khoảng lặng (nếu bật), trộn giọng vào video bằng ffmpeg, chuẩn hoá −14 LUFS,
-   xuất video + SRT.
+1. Extract audio with ffmpeg.
+2. Speech recognition with Whisper (faster-whisper, falling back to openai-whisper), word-level
+   timestamps, split into complete sentences. Vietnamese source audio always uses
+   `large-v3-turbo` (smaller models hear "bà chị" as "3 chị" and the translation goes wrong).
+3. **Comprehension:** the LLM reads the whole transcript, writes a summary + glossary of slang and
+   names, stored on the job (`translation_notes`) so "re-translate this line" still has context.
+   The translation prompt is also told the transcript is ASR output and may contain mishearings.
+4. Batched translation with DeepSeek (default), falling back to Gemini then OpenAI; each batch
+   carries the previously translated lines as context. Style `natural` or `localized`.
+5. Pause for the user to review the dialogue.
+6. Synthesize the voice (VieNeu / Chatterbox / edge-tts / Gemini TTS / gTTS) and lay it out
+   continuously on the timeline.
+7. Speed up the picture in silences (if enabled), mix the voice into the video with ffmpeg,
+   normalize to −14 LUFS, export video + SRT.
 
-Bước 1–4 chạy trên container GPU (T4), bước 6–7 chạy trên container CPU (VieNeu/Chatterbox gọi
-sang container GPU riêng) — xem "Triển khai Modal".
+Steps 1–4 run on a GPU container (T4), steps 6–7 on a CPU container (VieNeu/Chatterbox call their
+own GPU containers) — see "Deploying on Modal".
 
-## Giọng đọc
+## Voices
 
-Hai thứ quyết định bản lồng tiếng nghe có "TikTok" hay không: đọc **trọn câu** và **liền mạch**.
+Two things decide whether a dub sounds "TikTok": reading **whole sentences** and reading **continuously**.
 
-- **Tách câu theo từng từ**: Whisper trả mốc thời gian từng từ, câu được cắt đúng tại dấu
-  chấm (quá 12 giây mới cắt ở dấu phẩy). Trước đây ghép theo đoạn Whisper, 46/66 câu bị cắt
-  giữa chừng và giọng đọc hạ giọng như hết câu ngay giữa ý.
-- **Xếp giọng liền mạch** ([`core/voice_timeline.py`](core/voice_timeline.py)): câu sau vào
-  ngay khi câu trước đọc xong (+0,25 giây), được vào sớm tối đa 2 giây; một tốc độ chung cho cả
-  video để tổng giọng Việt khớp thời gian nói gốc, câu còn hở thì đọc chậm thêm tối đa 10%.
-  Không bao giờ chồng giọng. Đo trên video 11 phút: khoảng lặng ≥ 0,8 giây từ 57 còn 8.
-- **Đổi tốc độ không làm méo giọng**: edge-tts tổng hợp lại với tham số `rate`; VieNeu/Gemini/gTTS
-  dùng `atempo` của ffmpeg trên bản đã có (không gọi API lần nữa). Riêng VieNeu **không bao giờ
-  bị làm chậm** (atempo giãn chậm tới ~0,79× nghe lê), chỉ tăng tốc khi câu dài quá khung hình.
-- **Tua nhanh hình ở khoảng lặng** ([`core/video_retime.py`](core/video_retime.py), bật sẵn): mỗi
-  câu ứng với một đoạn hình — từ lúc câu đó bắt đầu tới lúc câu sau bắt đầu — đoạn đó được tua
-  nhanh vừa đủ cho câu tiếng Việt + 0,25 giây nghỉ, tối đa 2×. Không bao giờ làm chậm hình; đoạn
-  intro trước câu đầu giữ nguyên. Hình đổi tốc độ bằng **một** bộ lọc `setpts` theo hàm từng khúc
-  (giải mã một lần, giữ fps gốc); âm thanh gốc cắt từng khúc + `atempo` (giữ cao độ) rồi nối lại;
-  phụ đề SRT theo đúng lúc giọng đọc. Đoạn Chap 6 (2:30): còn 2:01, chỗ nghỉ ≥ 0,5 giây từ 21/26
-  còn 0/26, ghép video lâu thêm chưa tới 1 giây. Video ra có `+faststart` (phát ngay khi đang tải).
-  Biểu thức `setpts` dựng thành cây `if()` lồng nhau — dạng tổng phẳng làm ffmpeg 5.1 trên Modal
-  báo "Cannot allocate memory" từ khoảng 100 khúc.
-- **Không cắt cụt câu cuối** ([`core/video_composer.py`](core/video_composer.py)): giọng đọc xong
-  muộn hơn cuối hình thì `tpad` giữ khung hình cuối, `apad` kéo dài tiếng, thêm 0,6 giây
-  (`END_HOLD_SEC`).
-- **Âm lượng −14 LUFS** (`OUTPUT_LOUDNORM`): video lồng tiếng và mp3 đọc kịch bản đều qua
-  `loudnorm`, rồi chốt `aformat` stereo vì ffmpeg 5.1 không tự chọn được channel layout.
-- **Chặn âm thanh hỏng**: file TTS ngắn bất thường so với số âm tiết bị tạo lại (edge-tts đôi khi
-  trả file có dung lượng nhưng không có tiếng).
+- **Word-level sentence splitting:** Whisper returns per-word timestamps and sentences are cut
+  exactly at periods (only at commas past 12 seconds). Previously, merging by Whisper segment cut
+  46/66 sentences in the middle, and the voice dropped its pitch as if a sentence ended mid-thought.
+- **Continuous voice layout** ([`core/voice_timeline.py`](core/voice_timeline.py)): the next
+  sentence starts as soon as the previous one ends (+0.25 s), and may start up to 2 s early; one
+  global speed for the whole video so total Vietnamese speech matches the original speaking time,
+  and sentences with room left read up to 10% slower. Voices never overlap. Measured on an
+  11-minute video: silences ≥ 0.8 s went from 57 to 8.
+- **Speed changes without distortion:** edge-tts re-synthesizes with its `rate` parameter;
+  VieNeu/Gemini/gTTS use ffmpeg `atempo` on the existing audio (no extra API call). VieNeu is
+  **never slowed down** (atempo stretching to ~0.79× sounds draggy), only sped up when a sentence
+  overruns its frame.
+- **Picture speed-up in silences** ([`core/video_retime.py`](core/video_retime.py), on by default):
+  each sentence maps to a span of picture — from its start to the next sentence's start — which is
+  sped up just enough for the Vietnamese sentence + a 0.25 s pause, at most 2×. The picture is
+  never slowed; the intro before the first sentence is untouched. Speed is changed with **a single**
+  piecewise `setpts` filter (decode once, keep source fps); the original audio is cut per span +
+  `atempo` (pitch preserved) and concatenated; SRT timing follows the voice. Chap 6 clip (2:30):
+  down to 2:01, pauses ≥ 0.5 s from 21/26 to 0/26, under 1 s extra muxing time. Output uses
+  `+faststart` (plays while downloading). The `setpts` expression is built as a nested `if()` tree —
+  a flat sum makes ffmpeg 5.1 on Modal fail with "Cannot allocate memory" from around 100 spans.
+- **Never truncate the last sentence** ([`core/video_composer.py`](core/video_composer.py)): if the
+  voice ends after the picture, `tpad` holds the last frame and `apad` extends the audio, plus
+  0.6 s (`END_HOLD_SEC`).
+- **−14 LUFS loudness** (`OUTPUT_LOUDNORM`): dubbed videos and narration mp3s both go through
+  `loudnorm`, then a final stereo `aformat` because ffmpeg 5.1 can't pick a channel layout itself.
+- **Broken audio guard:** TTS files abnormally short for their syllable count are regenerated
+  (edge-tts sometimes returns a file with bytes but no sound).
 
-| Công cụ | Giọng | Chi phí | Ghi chú |
+| Engine | Voices | Cost | Notes |
 |---|---|---|---|
-| **VieNeu-TTS** (mặc định, [mã nguồn mở Apache 2.0](https://github.com/pnnbao97/VieNeu-TTS)) | **Nora** (nữ, mặc định), Ngọc Huyền, Quỳnh Anh, Mỹ Duyên, Kim Thanh (nữ), Thiện Minh, Đức Trí (nam), **Giọng của bạn** (clone) | Miễn phí (chỉ tốn GPU ≈ $0,01 / video) | Chạy trên GPU T4 riêng (`VoiceCloner`), đọc cả video trong một lượt: ≈ 25 giây cho 10 phút giọng đọc. Âm thanh có watermark AI |
-| **Chatterbox-Turbo** (mặc định cho tiếng Anh, [mã nguồn mở MIT](https://github.com/resemble-ai/chatterbox)) | **Narrator** (kể chuyện, mặc định), giọng nữ có sẵn, **Giọng của bạn** (clone) | Miễn phí (chỉ tốn GPU) | Chỉ đọc tiếng Anh. Container GPU T4 riêng (`EnglishCloner`, torch 2.6 khác Whisper/VieNeu); mẫu ngắn hơn 5 giây được lặp cho đủ |
-| edge-tts | HoaiMy, NamMinh, Vivienne, Seraphina (nữ), Florian (nam); Aria, Guy khi đích tiếng Anh | Miễn phí | Vivienne/Seraphina/Florian là giọng *Multilingual* đọc được tiếng Việt |
-| Gemini TTS (`gemini-3.8-flash-lite-tts`) | Leda (nữ), Charon (nam) | ≈ $0,09 / 10 phút giọng đọc (giá tới hết 2026) | Có cảm xúc theo chỉ dẫn `GEMINI_TTS_STYLE` (có bản riêng cho từng ngôn ngữ); giới hạn 10 request/phút ở Tier 1 |
-| gTTS | — | Miễn phí | Dự phòng cuối cùng |
+| **VieNeu-TTS** (default, [open source, Apache 2.0](https://github.com/pnnbao97/VieNeu-TTS)) | **Nora** (female, default), Ngọc Huyền, Quỳnh Anh, Mỹ Duyên, Kim Thanh (female), Thiện Minh, Đức Trí (male), **Your voice** (clone) | Free (GPU only ≈ $0.01 / video) | Runs on its own T4 (`VoiceCloner`), reads the whole video in one pass: ≈ 25 s for 10 minutes of speech. Audio carries an AI watermark |
+| **Chatterbox-Turbo** (English default, [open source, MIT](https://github.com/resemble-ai/chatterbox)) | **Narrator** (storytelling, default), built-in female voice, **Your voice** (clone) | Free (GPU only) | English only. Its own T4 container (`EnglishCloner`, torch 2.6, unlike Whisper/VieNeu); samples shorter than 5 s are looped |
+| edge-tts | HoaiMy, NamMinh, Vivienne, Seraphina (female), Florian (male); Aria, Guy for English targets | Free | Vivienne/Seraphina/Florian are *Multilingual* voices that can read Vietnamese |
+| Gemini TTS (`gemini-3.8-flash-lite-tts`) | Leda (female), Charon (male) | ≈ $0.09 / 10 min of speech (price through end of 2026) | Expressive via the `GEMINI_TTS_STYLE` instruction (per-language variants); 10 requests/minute on Tier 1 |
+| gTTS | — | Free | Last-resort fallback |
 
-VieNeu chỉ đọc tiếng Việt, Chatterbox chỉ đọc tiếng Anh (`TTS_ENGINE_LANGUAGES`) — form và API
-chặn engine không hợp ngôn ngữ đích. Gemini, VieNeu hoặc Chatterbox lỗi thì câu đó rơi về
-edge-tts (giọng đúng ngôn ngữ đích), rồi gTTS.
+VieNeu only reads Vietnamese and Chatterbox only reads English (`TTS_ENGINE_LANGUAGES`) — the form
+and API reject engines that don't match the target language. If Gemini, VieNeu or Chatterbox fails,
+that sentence falls back to edge-tts (a voice in the target language), then gTTS.
 
-Mỗi giọng có sẵn có file nghe thử trong `static/voices/<engine>/`, tạo một lần bằng
-`python scripts/make_voice_previews.py` (chạy trên Modal, nhận tên engine để chỉ tạo lại giọng của engine đó).
+Each built-in voice has a preview file in `static/voices/<engine>/`, generated once with
+`python scripts/make_voice_previews.py` (runs on Modal; pass an engine name to regenerate only that engine's voices).
 
-**Clone giọng:** vào **Cài đặt → Giọng của bạn** (hoặc chọn "Giọng của bạn" ngay trong form),
-tải lên hoặc thu bằng mic 3–15 giây ghi âm (đọc rõ, không nhạc nền) và xác nhận đó là giọng của
-bạn hoặc đã được chủ giọng đồng ý. Mỗi người có **một giọng mẫu cho mỗi ngôn ngữ** — clone giữ cả
-ngữ điệu của mẫu, nên mẫu tiếng Việt đọc bản tiếng Anh nghe lơ lớ: VieNeu clone từ mẫu tiếng Việt,
-Chatterbox từ mẫu tiếng Anh (`CLONE_SAMPLE_LANGUAGE`).
+**Voice cloning:** go to **Settings → Your voice** (or pick "Your voice" in the form), upload or
+record 3–15 seconds of audio (clear speech, no background music), and confirm it is your voice or
+that you have the speaker's consent. Each user has **one sample per language** — a clone keeps the
+sample's accent, so a Vietnamese sample reading English sounds off: VieNeu clones from the
+Vietnamese sample, Chatterbox from the English one (`CLONE_SAMPLE_LANGUAGE`).
 
-Giọng mặc định **Nora** cũng là giọng clone, từ một đoạn giọng do chính VieNeu tạo ra
-([`core/voices/nora.wav`](core/voices/nora.wav)), không phải giọng người thật. Giọng **Narrator**
-tiếng Anh clone từ mẫu 13,7 giây ([`core/voices/narrator_en.wav`](core/voices/narrator_en.wav)),
-chủ dự án có quyền sử dụng.
+The default **Nora** voice is also a clone, made from audio that VieNeu itself generated
+([`core/voices/nora.wav`](core/voices/nora.wav)), not a real person. The English **Narrator** voice
+is cloned from a 13.7 s sample ([`core/voices/narrator_en.wav`](core/voices/narrator_en.wav)) that
+the project owner has the rights to use.
 
-## Đọc kịch bản
+## Script narration
 
-- [`core/script_reader.py`](core/script_reader.py): tách câu theo đoạn/dấu câu (câu dài hơn 250
-  ký tự được chia nhỏ), đọc rồi nối với khoảng nghỉ 0,35 giây (0,9 giây khi xuống đoạn), xuất mp3
-  −14 LUFS + SRT. Giới hạn 20.000 ký tự (`SCRIPT_MAX_CHARS`) để không chạm timeout 1800 giây của
-  `EnglishCloner`.
-- [`core/script_images.py`](core/script_images.py): Gemini đọc cả kịch bản, dựng storyboard với
-  ngoại hình nhân vật viết **một lần** rồi chèn nguyên văn vào mọi prompt để nhân vật đồng nhất;
-  ảnh chỉ đổi ở ranh giới câu. Gemini lỗi thì vẽ thẳng theo lời đọc.
-- [`core/recap.py`](core/recap.py) — chế độ **Manhwa recap** (mặc định trên form): tranh khổ dọc
-  768×960 giữa nền mờ, khoảng 6 giây một tranh (tối đa 150), zoom chậm, 25 fps. Sau khi vẽ có
-  bước hậu kỳ `grade()` — giảm sáng, tăng bão hoà, nhuộm bóng tím / vùng sáng hồng đào, làm nét,
-  bloom và hạt sáng — để khớp tông ảnh mẫu, không tốn thêm GPU.
-- [`core/image_client.py`](core/image_client.py) gọi `ImageGenerator` trên Modal (GPU L40S):
-  Z-Image-Turbo (Apache 2.0), khoảng 3,2 giây/ảnh.
-- [`core/explainer.py`](core/explainer.py) — chế độ **Video giải thích** (đang thử, chỉ admin):
-  video hoạt hình kiểu 3Blue1Brown vẽ bằng [Manim](https://www.manim.community/). Gemini (lỗi thì
-  DeepSeek) chia kịch bản thành cảnh ~8 giây và chọn cho mỗi cảnh một bố cục có sẵn kèm chữ hiện
-  trên màn hình. Ưu tiên bố cục "vẽ": tách token, biểu đồ xác suất từ tiếp theo, attention, mạng
-  nơ-ron có tín hiệu chạy, khối code, trục thời gian, con số lớn, không gian vector, sơ đồ luồng, so
-  sánh, hội thoại; bố cục toàn chữ (tiêu đề, gạch đầu dòng, câu chốt) tối đa 1/4 số cảnh. Phần tử
-  hiện đúng lúc giọng đọc sang câu nói tới nó, cuối cảnh mờ dần sang cảnh sau. LLM chỉ điền dữ liệu, không sinh code: hình vẽ cố định trong
-  [`core/explainer_scene.py`](core/explainer_scene.py). Mỗi cảnh render trong tiến trình `manim`
-  riêng rồi cắt đúng số khung theo lời đọc. Chữ dùng font Be Vietnam Pro, code dùng JetBrains Mono
-  (cả hai OFL, `core/fonts/`). Chỉ tốn CPU (~35–90 giây render cho mỗi cảnh 7 giây, 720p hay 1080p
-  như nhau; 3 cảnh song song — `EXPLAINER_WORKERS`). Nhạc nền tuỳ chọn theo series (người dùng tự tải
-  lên): lặp cho đủ dài, nhỏ, tự hạ khi có giọng đọc (sidechain).
-- [`core/stock_footage.py`](core/stock_footage.py) — chế độ **Video stock**: Gemini (lỗi thì
-  DeepSeek) chia kịch bản thành cảnh ~5 giây, viết 2–3 cụm từ khoá tả *hình ảnh cụ thể* ("person
-  writing checklist", không phải "discipline"), tìm clip trên Pixabay (cache 24 giờ theo điều khoản
-  API), tải bản 1280×720 về volume để dùng lại, cắt/lặp cho vừa cảnh rồi nối. Chỉ dùng CPU.
-- **Cảnh viết tay cho từng tập** ([`core/episodes/`](core/episodes/README.md)): tập nào cần hình
-  riêng thì có một module `sXeYY.py` với `BOARD` (câu bắt đầu → hàm vẽ) và các hàm Manim nhận
-  mốc thời gian từng câu (`sc.at(i)`), dùng chung mảnh ghép trong `_kit.py`, kèm hàm `thumbnail()`
-  cho YouTube. Xem trước trên máy, không tốn Modal:
-  `python scripts/preview_episode.py s1e01 [--only tên_cảnh | --board | --thumb --lang en]`.
-- Các chế độ ảnh cũ (`none`, `few`, `scenes`, `manga`) vẫn nhận qua API/CLI nếu gửi tường minh.
-  Vẽ ảnh hỏng thì job vẫn xong với mp3 và báo lý do.
+- [`core/script_reader.py`](core/script_reader.py): splits sentences by paragraph/punctuation
+  (sentences over 250 characters are split further), synthesizes them and joins with 0.35 s pauses
+  (0.9 s between paragraphs), exports a −14 LUFS mp3 + SRT. Limited to 20,000 characters
+  (`SCRIPT_MAX_CHARS`) to stay under the 1800 s timeout of `EnglishCloner`.
+- [`core/script_images.py`](core/script_images.py): Gemini reads the whole script and builds a
+  storyboard; character appearance is written **once** and inserted verbatim into every prompt so
+  characters stay consistent; images change only at sentence boundaries. If Gemini fails, images
+  are drawn directly from the narration.
+- [`core/recap.py`](core/recap.py) — **Manhwa recap** mode (form default): 768×960 portrait images
+  on a blurred background, about one every 6 seconds (max 150), slow zoom, 25 fps. A `grade()`
+  post-process — lower brightness, more saturation, purple shadows / peach highlights, sharpening,
+  bloom and sparkles — matches the sample images' look at no extra GPU cost.
+- [`core/image_client.py`](core/image_client.py) calls `ImageGenerator` on Modal (L40S GPU):
+  Z-Image-Turbo (Apache 2.0), about 3.2 s/image.
+- [`core/explainer.py`](core/explainer.py) — **Explainer video** mode (admin only): 3Blue1Brown-style
+  animation drawn with [Manim](https://www.manim.community/). Gemini (DeepSeek on failure) splits
+  the script into ~8-second scenes and picks a preset layout for each, with on-screen text.
+  "Drawn" layouts are preferred: tokenization, next-token probability chart, attention, a neural
+  network with flowing signals, code blocks, timelines, big numbers, vector spaces, flow diagrams,
+  comparisons, dialogues; text-only layouts (title, bullets, punchline) are capped at 1/4 of scenes.
+  Elements appear exactly when the narration reaches the sentence that mentions them, and each scene
+  fades into the next. The LLM only fills in data and generates no code: drawings are fixed in
+  [`core/explainer_scene.py`](core/explainer_scene.py). Each scene renders in its own `manim`
+  process and is trimmed to the exact frame count of its narration. Text uses Be Vietnam Pro, code
+  uses JetBrains Mono (both OFL, `core/fonts/`). CPU only (~35–90 s to render a 7 s scene, same at
+  720p or 1080p; 3 scenes in parallel — `EXPLAINER_WORKERS`). Optional per-series background music
+  (uploaded by the user): looped to length, quiet, ducked under the voice (sidechain).
+- [`core/stock_footage.py`](core/stock_footage.py) — **Stock footage** mode: Gemini (DeepSeek on
+  failure) splits the script into ~5-second scenes and writes 2–3 keyword phrases describing
+  *concrete visuals* ("person writing checklist", not "discipline"), searches Pixabay (24 h cache
+  per the API terms), downloads the 1280×720 version to the volume for reuse, trims/loops each clip
+  to fit its scene and concatenates. CPU only.
+- **Hand-coded scenes per episode** ([`core/episodes/`](core/episodes/README.md)): an episode that
+  needs its own visuals gets an `sXeYY.py` module with a `BOARD` (start sentence → draw function)
+  and Manim functions that receive per-sentence timestamps (`sc.at(i)`), sharing building blocks in
+  `_kit.py`, plus a `thumbnail()` function for YouTube. Episodes so far: s1e01, s1e02, s3e01,
+  s4e01, s5e01. Preview locally without spending Modal credit:
+  `python scripts/preview_episode.py s1e01 [--only scene_name | --board | --thumb --lang en]`.
+- Older image modes (`none`, `few`, `scenes`, `manga`) are still accepted via API/CLI when sent
+  explicitly. If image generation fails, the job still completes with the mp3 and reports why.
 
-## Xưởng kịch bản
+## Script Studio
 
-- [`core/studio.py`](core/studio.py) — logic LLM, không đụng database (nhận/trả dict, test được
-  không cần Flask). Các bước: `plan_series` → `research` (Gemini + Google Search, giữ nguồn) →
-  `write_script` → `review_script` → `translate` → `wrap_up`. Gemini lỗi thì DeepSeek. Kịch bản
-  nhắm 1.100–1.500 từ (~8–10 phút đọc), series tối đa 30 tập.
-- **Trí nhớ** nằm trong bảng `Series` (văn phong, bảng thuật ngữ) và `Episode` (tóm tắt từng tập
-  đã chốt), ghép lại bằng `memory_context()` cho mọi bước viết — không phụ thuộc phiên chat. Series
-  vài chục tập vẫn vừa ngữ cảnh của Gemini nên chưa cần tìm kiếm vector.
-- [`core/ideas.py`](core/ideas.py) — agent hai bước: `search` (Gemini có Google Search viết ghi
-  chú, kèm nguồn web thật) rồi `pick` (chọn ý tưởng, chỉ được trỏ tới nguồn của bước trước theo số
-  thứ tự nên không bịa link). Chạy hằng ngày bằng `modal.Cron("0 7 * * *", timezone="Asia/Ho_Chi_Minh")`
-  (`daily_ideas` trong `modal_app.py`), lưu vào bảng `Idea`.
-- [`app/studio.py`](app/studio.py) — trang `/quan-tri/xuong-kich-ban` và API `/api/studio/...`.
-  Mỗi bước LLM chạy nền (`Composer.run_studio` trên Modal, thread khi chạy local) vì có thể lâu hơn
-  giới hạn 150 giây của web; trang hỏi lại trạng thái qua `Series.task` / `Episode.task`.
-- [`core/recorded_voice.py`](core/recorded_voice.py) — giọng tự thu: mỗi đoạn kịch bản một bản thu,
-  cắt thành từng câu tại chỗ ngắt hơi (ffmpeg `silencedetect`, chọn chỗ lặng gần vị trí ước lượng
-  theo số ký tự) để phụ đề và hình vẫn khớp từng câu, rồi đi chung đường ghép với giọng AI.
+- [`core/studio.py`](core/studio.py) — LLM logic with no database access (dicts in, dicts out,
+  testable without Flask). Steps: `plan_series` → `research` (Gemini + Google Search, sources
+  kept) → `write_script` → `review_script` → `translate` → `wrap_up`. DeepSeek if Gemini fails.
+  Scripts target 1,100–1,500 words (~8–10 minutes of narration), up to 30 episodes per series.
+- **Memory** lives in the `Series` table (tone, glossary) and `Episode` (summary of each finalized
+  episode), assembled by `memory_context()` for every writing step — independent of any chat
+  session. A series of a few dozen episodes still fits Gemini's context, so no vector search yet.
+- [`core/ideas.py`](core/ideas.py) — a two-step agent: `search` (Gemini with Google Search writes
+  notes with real web sources) then `pick` (chooses ideas and may only reference the previous
+  step's sources by index, so it can't invent links). Runs daily via
+  `modal.Cron("0 7 * * *", timezone="Asia/Ho_Chi_Minh")` (`daily_ideas` in `modal_app.py`), saved to the `Idea` table.
+- [`app/studio.py`](app/studio.py) — the `/quan-tri/xuong-kich-ban` page and `/api/studio/...` API.
+  Every LLM step runs in the background (`Composer.run_studio` on Modal, a thread locally) because it
+  can exceed the web's 150 s limit; the page polls `Series.task` / `Episode.task`.
+- [`core/recorded_voice.py`](core/recorded_voice.py) — self-recorded voice: one recording per
+  script paragraph, split into sentences at breath pauses (ffmpeg `silencedetect`, choosing the
+  silence nearest the position estimated from character counts) so subtitles and visuals still
+  line up per sentence, then mixed through the same path as AI voices.
 - [`core/youtube.py`](core/youtube.py) + [`app/youtube.py`](app/youtube.py) — YouTube Data API v3
-  gọi thẳng bằng `requests`. OAuth "offline" một lần, refresh token lưu DB đã mã hoá (Fernet, khoá
-  suy ra từ `FLASK_SECRET_KEY`). Tải video, gắn phụ đề (`captions.insert`), đặt thumbnail, thêm
-  vào playlist. Project Google Cloud chưa qua audit thì video qua API bị khoá riêng tư, nên mặc
-  định đăng `private` (kèm `publishAt` nếu hẹn giờ). Cần bật YouTube Data API v3, thêm redirect URI
-  `.../quan-tri/youtube/callback` và hai scope `youtube.upload`, `youtube.force-ssl`.
+  called directly with `requests`. One-time "offline" OAuth; the refresh token is stored encrypted
+  in the DB (Fernet, key derived from `FLASK_SECRET_KEY`). Uploads the video, attaches subtitles
+  (`captions.insert`), sets the thumbnail, adds to a playlist. API uploads from an unaudited Google
+  Cloud project are locked to private, so uploads default to `private` (with `publishAt` when
+  scheduled). Requires YouTube Data API v3 enabled, the redirect URI
+  `.../quan-tri/youtube/callback`, and the scopes `youtube.upload` and `youtube.force-ssl`.
 
-## Công nghệ
+## Tech stack
 
 - Python 3.12, ffmpeg/ffprobe
-- faster-whisper (dự phòng openai-whisper) + torch
+- faster-whisper (openai-whisper fallback) + torch
 - DeepSeek / OpenAI (openai SDK), Gemini (google-genai)
 - VieNeu-TTS, Chatterbox-Turbo, edge-tts, Gemini TTS, gTTS, pydub
-- Z-Image-Turbo (vẽ tranh), Pillow (dựng khung recap/manga), Manim (video giải thích)
-- Pixabay API (clip stock), YouTube Data API v3, Gemini + Google Search (nghiên cứu, ý tưởng)
-- Flask, SQLAlchemy, Alembic; Postgres (Neon) khi chạy trên Modal
-- Modal (GPU T4 + L40S + CPU), Tailwind CSS
+- Z-Image-Turbo (images), Pillow (recap/manga frames), Manim (explainer videos)
+- Pixabay API (stock clips), YouTube Data API v3, Gemini + Google Search (research, ideas)
+- Flask, SQLAlchemy, Alembic; Postgres (Neon) on Modal
+- Modal (T4 + L40S GPUs + CPU), Tailwind CSS
 
-## Cấu trúc thư mục
+## Project layout
 
 	app/                Flask application package
 	  __init__.py       create_app() factory
-	  models.py         User, Job, TranscriptSegment
-	  auth.py, oauth.py đăng nhập / đăng ký / Google / đổi mật khẩu
-	  main.py           trang chính, phục vụ file, /healthz
-	  api.py            upload, đọc kịch bản, tiến trình, duyệt lời thoại, giọng mẫu
-	  jobs.py           điều phối job (thread local / Modal), ghi tiến trình vào DB
-	  voices.py         lưu / kiểm tra giọng mẫu clone của người dùng
-	  admin.py          thống kê, quản lý người dùng, trạng thái hệ thống
-	  studio.py         Xưởng kịch bản: trang, API, chạy nền các bước agent
-	  youtube.py        kết nối kênh YouTube (OAuth)
+	  models.py         User, Job, TranscriptSegment, Series, Episode, Idea
+	  auth.py, oauth.py login / sign-up / Google / password change
+	  main.py           main pages, file serving, /healthz
+	  api.py            upload, script narration, progress, dialogue review, voice samples
+	  jobs.py           job dispatch (local thread / Modal), progress written to the DB
+	  voices.py         stores / validates users' clone samples
+	  admin.py          stats, user management, system status
+	  studio.py         Script Studio: pages, API, background agent steps
+	  youtube.py        YouTube channel connection (OAuth)
 	  permissions.py    require_role / require_admin
-	  storage.py        đồng bộ Volume (commit / reload)
-	  quota.py          hạn mức theo người dùng
-	  mailer.py         email báo trạng thái job
+	  storage.py        Volume sync (commit / reload)
+	  quota.py          per-user quotas
+	  mailer.py         job status emails
 	  cli.py            flask create-admin, flask set-role
-	  errors.py         chuẩn hoá lỗi JSON/HTML
-	core/               pipeline (không phụ thuộc Flask)
-	  pipeline.py       điều phối hai giai đoạn lồng tiếng + đọc kịch bản
-	  transcriber.py    Whisper + tách câu theo mốc thời gian từng từ
-	  translator/       DeepSeek, Gemini, OpenAI (dùng chung llm_common.py: đọc hiểu, kiểu dịch)
-	  tts_engine.py     VieNeu, Chatterbox, edge-tts, Gemini TTS, gTTS + đổi tốc độ đọc
-	  vieneu_client.py  gọi VieNeu-TTS (container GPU VoiceCloner)
-	  chatterbox_client.py gọi Chatterbox-Turbo (container GPU EnglishCloner)
-	  voice_timeline.py xếp giọng đọc liền mạch lên dòng thời gian
-	  video_retime.py   tua nhanh hình ở khoảng lặng cho khớp giọng đọc
-	  video_composer.py trộn giọng vào video bằng ffmpeg, chuẩn hoá âm lượng
-	  script_reader.py  đọc kịch bản thành mp3 + SRT
-	  script_images.py  storyboard + ảnh minh hoạ cho kịch bản
-	  recap.py, manga.py dựng video Manhwa recap / trang manga
-	  image_client.py   gọi Z-Image-Turbo (container GPU ImageGenerator)
-	  stock_footage.py  Video stock từ clip Pixabay
-	  explainer.py      Video giải thích (Manim); explainer_scene.py chứa các bố cục chung
-	  episodes/         cảnh Manim viết tay cho từng tập (sXeYY.py + kịch bản sXeYY_vi.txt)
-	  studio.py         agent viết kịch bản series (lộ trình, nghiên cứu, viết, soát, dịch, chốt)
-	  ideas.py          agent tìm ý tưởng mỗi ngày
-	  recorded_voice.py giọng tự thu: cắt bản thu từng đoạn thành từng câu
-	  youtube.py        tải video, phụ đề, thumbnail, playlist lên YouTube
+	  errors.py         uniform JSON/HTML errors
+	core/               pipeline (no Flask dependency)
+	  pipeline.py       orchestrates the two dubbing phases + script narration
+	  transcriber.py    Whisper + word-timestamp sentence splitting
+	  translator/       DeepSeek, Gemini, OpenAI (shared llm_common.py: comprehension, styles)
+	  tts_engine.py     VieNeu, Chatterbox, edge-tts, Gemini TTS, gTTS + speed changes
+	  vieneu_client.py  calls VieNeu-TTS (VoiceCloner GPU container)
+	  chatterbox_client.py calls Chatterbox-Turbo (EnglishCloner GPU container)
+	  voice_timeline.py continuous voice layout on the timeline
+	  video_retime.py   speeds up the picture in silences to match the voice
+	  video_composer.py mixes the voice into the video with ffmpeg, loudness normalization
+	  script_reader.py  script → mp3 + SRT
+	  script_images.py  storyboard + illustrations for a script
+	  recap.py, manga.py Manhwa recap video / manga pages
+	  image_client.py   calls Z-Image-Turbo (ImageGenerator GPU container)
+	  stock_footage.py  stock-footage video from Pixabay clips
+	  explainer.py      explainer videos (Manim); explainer_scene.py holds the shared layouts
+	  episodes/         hand-coded Manim scenes per episode (sXeYY.py + script sXeYY_vi.txt)
+	  studio.py         series-writing agent (plan, research, write, review, translate, finalize)
+	  ideas.py          daily idea-finding agent
+	  recorded_voice.py self-recorded voice: splits each paragraph recording into sentences
+	  youtube.py        uploads video, subtitles, thumbnail, playlist to YouTube
 	  fonts/            Be Vietnam Pro, JetBrains Mono (OFL)
-	  voices/           file mẫu của giọng Nora và Narrator
-	scripts/            make_voice_previews.py — tạo file nghe thử giọng
-	                    preview_episode.py — xem trước cảnh viết tay của một tập trên máy
-	static/voices/      file nghe thử từng giọng
-	assets/             nguồn Tailwind, file Blender của hình hero trang giới thiệu
-	demo/               video demo (xem mục Demo)
+	  voices/           sample files for the Nora and Narrator voices
+	scripts/            make_voice_previews.py — generates voice preview files
+	                    preview_episode.py — previews an episode's hand-coded scenes locally
+	static/voices/      per-voice preview files
+	assets/             Tailwind source, Blender file for the landing-page hero
+	demo/               demo videos (see Demo)
 	migrations/         Alembic
-	modal_app.py        khai báo triển khai Modal
-	wsgi.py             điểm vào WSGI
+	tests/              pytest suite
+	modal_app.py        Modal deployment definition
+	wsgi.py             WSGI entry point
 
-## Cài đặt & chạy local
+## Local setup
 
-Yêu cầu: Python 3.10+, ffmpeg và ffprobe có trong PATH.
+Requirements: Python 3.10+, ffmpeg and ffprobe on PATH.
 
 	pip install -r requirements.txt
 	copy .env.example .env
 	flask --app wsgi db upgrade
 	flask --app wsgi create-admin
 
-Đặt `DEEPSEEK_API_KEY` trong `.env` (công cụ dịch mặc định). `GEMINI_API_KEY` bật dịch dự phòng
-bằng Gemini và các giọng Gemini TTS; `OPENAI_API_KEY` là dự phòng cuối. Database mặc định là
-SQLite `data/database.db`; đặt `DATABASE_URL` trỏ tới Postgres cho production (bắt buộc trên Modal).
+Set `DEEPSEEK_API_KEY` in `.env` (the default translator). `GEMINI_API_KEY` enables Gemini fallback
+translation and Gemini TTS voices; `OPENAI_API_KEY` is the last fallback. The default database is
+SQLite at `data/database.db`; set `DATABASE_URL` to a Postgres URL for production (required on Modal).
 
-Chạy web (dev):
+Run the web app (dev):
 
 	python wsgi.py
 
@@ -398,73 +417,73 @@ Production (waitress):
 	set FLASK_SECRET_KEY=<random hex>
 	waitress-serve --listen=0.0.0.0:8000 wsgi:app
 
-`APP_ENV=production` bắt buộc có `FLASK_SECRET_KEY`. Tạo bằng
-`python -c "import secrets; print(secrets.token_hex(32))"`. `GET /healthz` trả 200 khi database,
-ffmpeg và ffprobe đều sẵn sàng, 503 nếu không.
+`APP_ENV=production` requires `FLASK_SECRET_KEY`. Generate one with
+`python -c "import secrets; print(secrets.token_hex(32))"`. `GET /healthz` returns 200 when the
+database, ffmpeg and ffprobe are all available, 503 otherwise.
 
-CLI (mặc định dịch bằng DeepSeek, key lấy từ `DEEPSEEK_API_KEY`):
+CLI (DeepSeek by default, key from `DEEPSEEK_API_KEY`):
 
 	python cli.py path/to/video.mp4
 	python cli.py path/to/video.mp4 --translator gemini --gemini-api-key AIza...
 	python cli.py path/to/video.mp4 --translator openai --openai-api-key sk-...
 
-Kết quả nằm ở `data/outputs/*_dubbed.mp4` và `data/outputs/*_dubbed.srt`. Lần chạy đầu chậm hơn
-vì phải tải model Whisper.
+Output goes to `data/outputs/*_dubbed.mp4` and `data/outputs/*_dubbed.srt`. The first run is slower
+because the Whisper model has to be downloaded.
 
-Chạy test (không cần torch/whisper):
+Run the tests (no torch/whisper needed):
 
 	pip install -r requirements-dev.txt
 	pytest
 
-## Triển khai Modal
+## Deploying on Modal
 
 ```
-   Trình duyệt
+     Browser
         │  upload / poll
         ▼
 ┌──────────────────────┐ spawn() ┌──────────────────────────┐
-│  Web · CPU           │────────▶│  Dubber · GPU T4         │  giai đoạn 1:
-│  @modal.wsgi_app()   │         │  Whisper nạp 1 lần       │  nhận dạng + dịch
+│  Web · CPU           │────────▶│  Dubber · GPU T4         │  phase 1:
+│  @modal.wsgi_app()   │         │  Whisper loaded once     │  recognition + translation
 │  min_containers=1    │         └────────────┬─────────────┘
 │                      │ spawn() ┌──────────────────────────┐
-│                      │────────▶│  Composer · CPU          │  giai đoạn 2:
-└──────────┬───────────┘         │  region="us"             │  giọng đọc + ghép
+│                      │────────▶│  Composer · CPU          │  phase 2:
+└──────────┬───────────┘         │  region="us"             │  voice + muxing
            │                     └────────────┬─────────────┘
-           ▼                                  ▼ ghi tiến trình / file
+           ▼                                  ▼ progress / files
    ┌───────────────────┐              ┌────────────────────────┐
    │ Postgres (Neon)   │◀─────────────│ Modal Volume           │
    │ user · job · quota│              │ video, srt, model cache│
    └───────────────────┘              └────────────────────────┘
 ```
 
-Toàn bộ khai báo nằm trong [`modal_app.py`](modal_app.py): container web (CPU) bọc Flask
-bằng `@modal.wsgi_app()`; giai đoạn 1 (nhận dạng + dịch) chạy trên `Dubber` —
-`@app.cls(gpu="T4")` với `@modal.enter()` nạp model một lần; giai đoạn 2 (giọng đọc + ghép
-video) chạy trên `Composer` — container **CPU** (`cpu=1.0`, `region="us"`), vì bước này không
-dùng GPU (chờ mạng + ffmpeg). Tách ra giảm chi phí máy chủ mỗi video 11 phút từ ≈ $0,051 xuống
-≈ $0,015. Tất cả dùng chung một Volume cho file và chung Postgres cho tiến trình.
+Everything is declared in [`modal_app.py`](modal_app.py): the web container (CPU) wraps Flask with
+`@modal.wsgi_app()`; phase 1 (recognition + translation) runs on `Dubber` — `@app.cls(gpu="T4")`
+with `@modal.enter()` loading models once; phase 2 (voice + muxing) runs on `Composer` — a **CPU**
+container (`cpu=1.0`, `region="us"`), since this step doesn't use the GPU (it waits on the network
++ ffmpeg). Splitting them cut compute cost for an 11-minute video from ≈ $0.051 to ≈ $0.015. All
+containers share one Volume for files and one Postgres for progress.
 
-Các model nặng còn lại mỗi thứ một container GPU riêng (môi trường Python khác nhau, chỉ bật khi
-cần, `max_containers=1`, tắt sau 60 giây rảnh):
+The other heavy models each get their own GPU container (different Python environments, started on
+demand, `max_containers=1`, shut down after 60 s idle):
 
-| Container | GPU | Việc |
+| Container | Hardware | Job |
 |---|---|---|
-| `Dubber` | T4 | Whisper + dịch (giai đoạn 1) |
-| `Composer` | CPU | giọng đọc, ghép video, đọc kịch bản (giai đoạn 2), các bước agent của Xưởng |
-| `VoiceCloner` | T4 | VieNeu-TTS (tiếng Việt, clone giọng) |
-| `EnglishCloner` | T4 | Chatterbox-Turbo (tiếng Anh, clone giọng) |
-| `ImageGenerator` | L40S | Z-Image-Turbo vẽ tranh cho Đọc kịch bản |
-| `daily_ideas` | CPU | cron 7h sáng (giờ VN): tìm ý tưởng mới cho các series |
+| `Dubber` | T4 | Whisper + translation (phase 1) |
+| `Composer` | CPU | voice, muxing, script narration (phase 2), Script Studio agent steps |
+| `VoiceCloner` | T4 | VieNeu-TTS (Vietnamese, voice cloning) |
+| `EnglishCloner` | T4 | Chatterbox-Turbo (English, voice cloning) |
+| `ImageGenerator` | L40S | Z-Image-Turbo images for script narration |
+| `daily_ideas` | CPU | 7 a.m. cron (Vietnam time): finds new ideas for each series |
 
-Ba ràng buộc của Modal quyết định toàn bộ thiết kế:
+Three Modal constraints drive the whole design:
 
-| Ràng buộc | Hệ quả |
+| Constraint | Consequence |
 |---|---|
-| Container ephemeral, chạy song song | Không dùng được SQLite và `data/outputs` trên đĩa → Postgres hosted + Volume |
-| Web endpoint bị cắt ở **150 giây** | Không dùng SSE. Pattern chuẩn: `spawn()` trả call id → client poll |
-| Tính tiền theo giây container (kể cả cold start) | `max_containers`, quota theo user, và tối ưu cold start là bắt buộc |
+| Ephemeral containers, run in parallel | No SQLite or on-disk `data/outputs` → hosted Postgres + Volume |
+| Web endpoints are cut off at **150 s** | No SSE. Standard pattern: `spawn()` returns a call id → client polls |
+| Billed per container-second (cold starts included) | `max_containers`, per-user quotas and cold-start tuning are mandatory |
 
-Các bước, chạy một lần:
+One-time setup:
 
 	pip install modal
 	modal setup
@@ -479,227 +498,224 @@ Các bước, chạy một lần:
 	    DEEPSEEK_API_KEY=... \
 	    GEMINI_API_KEY=...
 
-Tuỳ chọn thêm vào secret: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (đăng nhập Google và kết
-nối YouTube), `PIXABAY_API_KEY` (Video stock), `SMTP_*` + `APP_BASE_URL` (email báo job).
+Optional secret entries: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (Google login and YouTube
+connection), `PIXABAY_API_KEY` (stock footage), `SMTP_*` + `APP_BASE_URL` (job emails).
 
-Mỗi lần deploy:
+Every deploy:
 
-	modal run modal_app.py::migrate     # flask db upgrade trên Postgres
+	modal run modal_app.py::migrate     # flask db upgrade on Postgres
 	modal deploy modal_app.py
 
-Xem log: `modal app logs video-dubber`.
+Logs: `modal app logs video-dubber`.
 
-### Cách web và container xử lý nói chuyện với nhau
+### How the web app and workers talk
 
-| | Cơ chế |
+| | Mechanism |
 |---|---|
-| Gửi việc | Web gọi `Dubber().run.spawn(...)` (giai đoạn 1) / `Composer().run_phase2.spawn(...)` (giai đoạn 2), lưu `call.object_id` vào `Job.modal_call_id` |
-| Truyền file | Tất cả mount chung Volume `dubber-data` tại `/data`; bên ghi `commit()`, bên đọc `reload()` |
-| Báo tiến trình | Container xử lý ghi thẳng vào Postgres, web chỉ đọc DB — không cần Redis |
-| Huỷ job | `modal.FunctionCall.from_id(call_id).cancel()` |
-| Theo dõi | Client poll `GET /api/progress/<id>`; request HTTP không bao giờ chạm giới hạn 150 giây |
+| Dispatch | The web calls `Dubber().run.spawn(...)` (phase 1) / `Composer().run_phase2.spawn(...)` (phase 2) and stores `call.object_id` in `Job.modal_call_id` |
+| Files | Everything mounts the `dubber-data` Volume at `/data`; writers `commit()`, readers `reload()` |
+| Progress | Workers write straight to Postgres, the web only reads the DB — no Redis needed |
+| Cancel | `modal.FunctionCall.from_id(call_id).cancel()` |
+| Tracking | The client polls `GET /api/progress/<id>`; no HTTP request ever hits the 150 s limit |
 
-Chạy local vẫn như cũ: `JOB_RUNNER` mặc định là `thread`, job chạy trong thread nền
-của tiến trình web, không đụng gì tới Modal.
+Running locally is unchanged: `JOB_RUNNER` defaults to `thread`, jobs run in a background thread
+of the web process and never touch Modal.
 
-## Chi phí & tài khoản Modal
+## Modal cost & accounts
 
-- Tài khoản sinh viên/học thuật dùng tốt cho dự án này. Modal có chương trình cấp credit cho
-  academics (xem `modal.com/academics`), ngoài ra tài khoản mới có credit miễn phí ban đầu.
-- Dùng GPU cần thêm phương thức thanh toán, kể cả khi còn credit.
-- Bắt buộc đặt `max_containers` và trần chi tiêu **trước** khi mở cho người ngoài dùng — một job lỗi
-  lặp lại hoặc một người upload hàng loạt là đủ đốt sạch credit.
-- Nếu định dùng cho mục đích ngoài học tập, đọc kỹ điều khoản của chương trình credit học thuật.
+- A student/academic account works fine for this project. Modal has a credit program for
+  academics (see `modal.com/academics`), and new accounts get some free credit.
+- Using GPUs requires a payment method on file, even with credit remaining.
+- Set `max_containers` and a spending limit **before** opening the app to outsiders — one job
+  failing in a loop or one user mass-uploading is enough to burn all the credit.
+- If you plan to use it beyond study, read the academic credit program's terms carefully.
 
-## Lộ trình phát triển
+## Roadmap
 
-### Phase 0 — Chốt an toàn tối thiểu ✅ (đã xong)
+### Phase 0 — Minimum safety ✅ (done)
 
-- [x] Bắt buộc `FLASK_SECRET_KEY` khi `APP_ENV=production`, fail fast lúc khởi động
-- [x] `SESSION_COOKIE_SECURE / HTTPONLY / SAMESITE` + hạn session 7 ngày
-- [x] `CSRFProtect` cho toàn bộ form (login, register, logout, upload)
-- [x] Error handler trả JSON cho `/api/*`, xử lý 413 quá dung lượng
-- [x] `GET /healthz` kiểm tra database + ffmpeg + ffprobe
-- [x] Pin toàn bộ `requirements.txt`, thêm `Flask-WTF` và `waitress`
+- [x] Require `FLASK_SECRET_KEY` when `APP_ENV=production`, fail fast at startup
+- [x] `SESSION_COOKIE_SECURE / HTTPONLY / SAMESITE` + 7-day sessions
+- [x] `CSRFProtect` on every form (login, register, logout, upload)
+- [x] Error handlers return JSON for `/api/*`, handle 413 payload too large
+- [x] `GET /healthz` checks database + ffmpeg + ffprobe
+- [x] Pin all of `requirements.txt`, add `Flask-WTF` and `waitress`
 
-### Phase 1 — Nền dữ liệu ✅ (đã xong)
+### Phase 1 — Data foundation ✅ (done)
 
-- [x] Tách `app.py` thành package `app/` với `create_app()` factory và 3 blueprint
-- [x] Flask-Migrate + migration baseline (`migrations/versions/e05f1aec0495_*.py`)
-- [x] `User`: thêm `role`, `is_active`, `created_at`
-- [x] `Job`: thêm `status, progress, message, error, source_filename, file_size, translator_engine, tts_engine, whisper_model, duration_sec, elapsed_sec, segment_count, started_at, finished_at`
-- [x] Bỏ dict `JOBS` trong RAM — trạng thái đọc/ghi thẳng từ DB; job dở dang được đánh dấu `interrupted` khi khởi động lại
-- [x] CLI `flask create-admin` và `flask set-role`
-- [x] Hỗ trợ Postgres qua `DATABASE_URL` (tự đổi scheme `postgres://` → `postgresql+psycopg://`)
-- [x] Thêm cột `modal_call_id` vào `Job`
+- [x] Split `app.py` into an `app/` package with a `create_app()` factory and blueprints
+- [x] Flask-Migrate + baseline migration (`migrations/versions/e05f1aec0495_*.py`)
+- [x] `User`: add `role`, `is_active`, `created_at`
+- [x] `Job`: add `status, progress, message, error, source_filename, file_size, translator_engine, tts_engine, whisper_model, duration_sec, elapsed_sec, segment_count, started_at, finished_at`
+- [x] Drop the in-memory `JOBS` dict — state is read/written straight from the DB; unfinished jobs are marked `interrupted` on restart
+- [x] CLI `flask create-admin` and `flask set-role`
+- [x] Postgres support via `DATABASE_URL` (auto-rewrites `postgres://` → `postgresql+psycopg://`)
+- [x] Add a `modal_call_id` column to `Job`
 
-### Phase 2 — Đưa pipeline lên Modal GPU (đang làm)
+### Phase 2 — Pipeline on Modal GPUs ✅ (done, except R2)
 
-- [x] `modal_app.py`: image (apt `ffmpeg` + requirements), `modal.Secret`, 2 `modal.Volume`
-- [x] Bọc Flask bằng `@modal.wsgi_app()` trên container CPU
-- [x] Pipeline thành `@app.cls(gpu="T4")` + `@modal.enter()` nạp model một lần
-- [x] Model cache trỏ vào Volume qua `HF_HOME` / `XDG_CACHE_HOME`
-- [x] `spawn()` → lưu `modal_call_id`; GPU ghi tiến trình vào Postgres; huỷ bằng `FunctionCall.cancel()`
-- [x] `DATA_DIR` cấu hình được để trỏ vào Volume mount
-- [x] **Độ trễ:** TTS chạy song song (`ThreadPoolExecutor`, `TTS_CONCURRENCY=8`) — 68,5s → 6,1s
-- [x] **Độ trễ:** `faster-whisper` làm backend mặc định, openai-whisper giữ làm dự phòng — nhanh hơn 1,6–1,95×
-- [x] `timeout=` cho mọi lệnh ffmpeg/ffprobe qua `utils/proc.py` (`FFMPEG_TIMEOUT`, `FFPROBE_TIMEOUT`)
-- [x] Retry có backoff cho batch dịch OpenAI/Gemini (`LLM_MAX_RETRIES`), chỉ thử lại lỗi tạm thời
-- [x] **Tự lùi sang engine dịch khác** (DeepSeek → Gemini → OpenAI, engine đầu tiên có key) khi một bên
-      hỏng — một lần đổi model hay rate limit không còn làm hỏng cả job. (MarianMT từng là điểm lùi trước khi hỗ trợ đa ngôn ngữ; nay đã bị khoá
-      khỏi lựa chọn của người dùng vì chỉ dịch được EN→VI.)
-- [x] **Đo thời gian từng bước** (`extract/transcribe/translate/tts/compose_sec`) — thay việc bấm giờ thủ công
-- [x] **Vị trí hàng đợi** trong `/api/progress` khi job đang chờ container GPU
-- [ ] Đẩy output lên R2 + presigned URL (hiện đang dùng chung Volume, đủ dùng nhưng mọi lượt xem đều qua container web)
-- [x] **Đã deploy và kiểm chứng thật** — https://pnam1802--video-dubber-web.modal.run
-- [x] Đồng bộ Volume hai chiều: web `commit()` sau khi lưu upload, `reload()` khi phục vụ file kết quả (`app/storage.py`)
+- [x] `modal_app.py`: image (apt `ffmpeg` + requirements), `modal.Secret`, 2 `modal.Volume`s
+- [x] Flask wrapped in `@modal.wsgi_app()` on a CPU container
+- [x] Pipeline as `@app.cls(gpu="T4")` + `@modal.enter()` loading models once
+- [x] Model cache on the Volume via `HF_HOME` / `XDG_CACHE_HOME`
+- [x] `spawn()` → store `modal_call_id`; the GPU writes progress to Postgres; cancel via `FunctionCall.cancel()`
+- [x] Configurable `DATA_DIR` pointing at the Volume mount
+- [x] **Latency:** parallel TTS (`ThreadPoolExecutor`, `TTS_CONCURRENCY=8`) — 68.5 s → 6.1 s
+- [x] **Latency:** `faster-whisper` as default backend, openai-whisper as fallback — 1.6–1.95× faster
+- [x] `timeout=` on every ffmpeg/ffprobe call via `utils/proc.py` (`FFMPEG_TIMEOUT`, `FFPROBE_TIMEOUT`)
+- [x] Retry with backoff for OpenAI/Gemini translation batches (`LLM_MAX_RETRIES`), transient errors only
+- [x] **Automatic translator fallback** (DeepSeek → Gemini → OpenAI, first engine with a key) when one
+      fails — a model change or rate limit no longer kills the whole job. (MarianMT used to be the fallback
+      before multi-language support; it is now hidden from users because it only translates EN→VI.)
+- [x] **Per-step timing** (`extract/transcribe/translate/tts/compose_sec`) — replaces manual stopwatch timing
+- [x] **Queue position** in `/api/progress` while a job waits for a GPU container
+- [x] Split phase 2 onto a CPU `Composer` container — compute cost per 11-minute video ≈ $0.051 → ≈ $0.015
+- [ ] Push outputs to R2 + presigned URLs (currently served from the shared Volume — works, but every view goes through the web container)
+- [x] **Deployed and verified for real** — https://pnam1802--video-dubber-web.modal.run
+- [x] Two-way Volume sync: the web `commit()`s after saving uploads and `reload()`s when serving results (`app/storage.py`)
 
-Kết quả chạy thật trên production (video 86 giây, Whisper base + MarianMT + edge-tts):
+Real production run (86 s video, Whisper base + MarianMT + edge-tts):
 
-| | GTX 1650 (local) | **T4 (Modal, container ấm)** |
+| | GTX 1650 (local) | **T4 (Modal, warm container)** |
 |---|---|---|
-| Thời gian pipeline | 63,2s | **13,1s** |
-| Tổng kể cả upload | — | 30,0s |
+| Pipeline time | 63.2 s | **13.1 s** |
+| Total including upload | — | 30.0 s |
 
-### Phase 3 — API v1 (2 ngày)
+### Phase 3 — API v1
 
-- [ ] Blueprint `/api/v1` trả JSON thuần, template Jinja vẫn chạy song song
+- [ ] `/api/v1` blueprint returning plain JSON, Jinja templates kept in parallel
 - [ ] `POST /auth/login|logout|register`, `GET /me`
-- [ ] `POST /jobs` (202 + call id), `GET /jobs` phân trang + lọc, `GET /jobs/<id>`, `DELETE`, `POST /jobs/<id>/cancel`
-- [ ] Polling có backoff thay cho SSE
-- [ ] `GET /config` trả engine/model khả dụng (bỏ hard-code trùng ở `app.py` và `templates/index.html`)
-- [ ] `GET /stats` cho dashboard
-- [ ] Chuẩn hoá error shape `{error, code, detail}`
+- [ ] `POST /jobs` (202 + call id), paginated + filtered `GET /jobs`, `GET /jobs/<id>`, `DELETE`, `POST /jobs/<id>/cancel`
+- [ ] Polling with backoff instead of SSE
+- [ ] `GET /config` returning available engines/models (remove the hard-coded duplicates in the backend and templates)
+- [ ] `GET /stats` for a dashboard
+- [ ] Uniform error shape `{error, code, detail}`
 
-### Phase 4 — Phân quyền & hạn mức ✅ (đã xong)
+### Phase 4 — Permissions & quotas ✅ (done)
 
-- [x] `require_role()` trong `app/permissions.py`, áp lên mọi endpoint quản trị
-- [x] Admin API: `GET /api/admin/users`, `PATCH /api/admin/users/<id>` (đổi role, khoá, đặt hạn mức riêng), `GET /api/admin/stats`
-- [x] `GET /api/usage` cho user xem mức tiêu thụ của chính mình
-- [x] Quota theo user: số job/ngày, giây GPU/ngày, dung lượng lưu trữ — admin không bị giới hạn
-- [x] Kiểm tra hạn mức **trước** khi ghi file, dùng `Content-Length`
-- [x] Flask-Limiter cho login / register / upload
-- [x] `ProxyFix` để rate limit đếm theo IP thật, không gộp tất cả vào IP của proxy Modal
+- [x] `require_role()` in `app/permissions.py`, applied to every admin endpoint
+- [x] Admin API: `GET /api/admin/users`, `PATCH /api/admin/users/<id>` (change role, disable, per-user quotas), `GET /api/admin/stats`
+- [x] `GET /api/usage` so users can see their own usage
+- [x] Per-user quotas: jobs/day, GPU seconds/day, storage — admins are unlimited
+- [x] Quotas checked **before** writing files, using `Content-Length`
+- [x] Flask-Limiter on login / register / upload
+- [x] `ProxyFix` so rate limiting counts real client IPs instead of the Modal proxy's
 - [x] `Job.estimated_cost_usd` + `User.quota_jobs_per_day`, migration `07861866bba4`
 
-Hạn mức mặc định (chỉnh bằng biến môi trường):
+Default quotas (override with environment variables):
 
-| Biến | Mặc định | Ý nghĩa |
+| Variable | Default | Meaning |
 |---|---|---|
-| `QUOTA_JOBS_PER_DAY` | 10 | Số job trong 24 giờ |
-| `QUOTA_GPU_SECONDS_PER_DAY` | 1800 | Tổng giây GPU trong 24 giờ |
-| `QUOTA_STORAGE_MB` | 5120 | Dung lượng video kết quả đang giữ |
-| `GPU_COST_PER_SECOND` | 0.000164 | Đơn giá T4 để ước tính chi phí |
+| `QUOTA_JOBS_PER_DAY` | 10 | Jobs per 24 hours |
+| `QUOTA_GPU_SECONDS_PER_DAY` | 1800 | Total GPU seconds per 24 hours |
+| `QUOTA_STORAGE_MB` | 5120 | Storage held by result videos |
+| `GPU_COST_PER_SECOND` | 0.000164 | T4 unit price used for estimates |
 
-> **`estimated_cost_usd` là cận dưới, không phải hoá đơn.** Nó chỉ tính thời gian
-> pipeline chạy. Modal còn tính thời gian container nằm không sau job, cold start,
-> CPU, RAM và container web — thực tế cao hơn nhiều lần. Dùng để so sánh giữa user
-> và giữa các video; muốn số thật thì chạy `modal environment billing report`.
+> **`estimated_cost_usd` is a lower bound, not a bill.** It only counts pipeline run time.
+> Modal also bills idle time after a job, cold starts, CPU, RAM and the web container — the
+> real cost is several times higher. Use it to compare users and videos; for real numbers run
+> `modal environment billing report`.
 
-### Phase 5 — Frontend React (2–3 tuần)
+### Phase 5 — React frontend
 
-- [ ] Vite + React + TypeScript + TanStack Query, build tĩnh cho Flask serve (cùng origin, không CORS)
-- [ ] Luồng auth + route được bảo vệ
-- [ ] Upload kéo thả có progress thật (XHR)
-- [ ] Trang job: polling, xem trước video, tải bằng presigned URL, huỷ job
-- [ ] Lịch sử: lọc, phân trang, xoá
-- [ ] Dashboard: job theo ngày, tỉ lệ thành công, thời gian xử lý, engine hay dùng, GPU-giây đã tiêu
-- [ ] Trang admin, rồi xoá `templates/` và `static/` cũ
+- [ ] Vite + React + TypeScript + TanStack Query, static build served by Flask (same origin, no CORS)
+- [ ] Auth flow + protected routes
+- [ ] Drag-and-drop upload with real progress (XHR)
+- [ ] Job page: polling, video preview, presigned-URL downloads, cancel
+- [ ] History: filter, paginate, delete
+- [ ] Dashboard: jobs per day, success rate, processing time, popular engines, GPU-seconds spent
+- [ ] Admin pages, then remove the old `templates/` and `static/`
 
-### Phase 6 — Deploy & vận hành (2 ngày)
+### Phase 6 — Deployment & operations (partly done)
 
-- [ ] Hai Modal app dev/prod, mỗi bên một bộ Secret
-- [ ] `flask db upgrade` chạy như một Modal function trước mỗi lần deploy
-- [ ] Custom domain, `min_containers=1` cho web nếu cold start làm phiền
-- [ ] `max_containers` + trần chi tiêu + cảnh báo
-- [ ] Logging có cấu trúc + request id thay `print()`, gắn Sentry
-- [ ] Vòng đời file trên R2, backup Postgres, gỡ 2 file `.mp4` khỏi git
+- [ ] Separate dev/prod Modal apps, each with its own Secret
+- [x] `flask db upgrade` runs as a Modal function before each deploy (`modal run modal_app.py::migrate`)
+- [x] `min_containers=1` for the web container
+- [x] `max_containers` on every GPU container + spending limit
+- [ ] Custom domain, spending alerts
+- [ ] Structured logging + request ids instead of `print()`, Sentry
+- [ ] R2 file lifecycle, Postgres backups, remove the 2 `.mp4` files from git
 
-### Phase 7 — Test & CI ✅ (đã xong)
+### Phase 7 — Tests & CI ✅ (done)
 
-- [x] **535 test pytest** trong `tests/`
-- [x] API test với Flask test client, mỗi test một DB SQLite sạch
-- [x] Unit test phần lõi không cần Flask: fallback dịch, timeout lệnh ngoài, retry API
-- [x] GitHub Actions: chạy migration trên DB trống rồi chạy test, mỗi lần push
-- [x] `requirements-dev.txt` đủ để chạy test mà **không cần torch/whisper** — CI xong trong khoảng một phút
-- [ ] Smoke test `modal run` với video 5 giây (nightly, tốn GPU nên không chạy mỗi PR)
+- [x] **535 pytest tests** in `tests/`
+- [x] API tests with the Flask test client, a fresh SQLite DB per test
+- [x] Unit tests for the Flask-free core: translator fallback, external-command timeouts, API retries
+- [x] GitHub Actions: run migrations on an empty DB, then the tests, on every push
+- [x] `requirements-dev.txt` is enough to run the tests **without torch/whisper** — CI finishes in about a minute
+- [ ] `modal run` smoke test with a 5-second video (nightly; costs GPU so not on every PR)
 
-Chạy test:
+The suite also covers easy-to-miss security cases: other users can't view, cancel or delete your
+jobs; an unverified Google email can't take over an account; quotas block uploads before anything
+is written to disk.
 
-	pytest
+## Latency optimizations & measurements
 
-Bộ test bao gồm cả những trường hợp bảo mật dễ bỏ sót: người dùng khác không xem,
-không huỷ, không xoá được job của mình; email Google chưa xác minh không chiếm được
-tài khoản; hạn mức chặn trước khi ghi file xuống đĩa.
+Ordered by improvement per unit of effort. The first two **don't depend on Modal**:
 
-## Tối ưu độ trễ & số đo
-
-Xếp theo mức cải thiện trên mỗi công sử dụng. Hai mục đầu **không phụ thuộc Modal** — làm được ngay:
-
-| Nút thắt | Cách xử lý | Ghi chú |
+| Bottleneck | Fix | Notes |
 |---|---|---|
-| ~~Whisper chậm~~ ✅ **đã làm** | `core/transcriber.py` giờ có 2 backend, mặc định `WHISPER_BACKEND=auto` ưu tiên faster-whisper (CUDA `float16`, CPU `int8`), tự lùi về openai-whisper nếu không khởi tạo được | Đo thật **1,6–1,95×** ở bước nhận dạng (không đạt 3–4× như dự án công bố, có thể do GPU 4 GB) |
-| ~~TTS gọi tuần tự~~ ✅ **đã làm** | `synthesize_all()` giờ chạy song song bằng `ThreadPoolExecutor`, mặc định 8 luồng (`TTS_CONCURRENCY`) | Đo thật: **68,5s → 6,1s**. Tổng thời gian cả pipeline 114,2s → 49,4s |
-| Cold start container GPU | `@modal.enter()` load model + Volume cache; `scaledown_window` dài hơn để container còn ấm giữa các job | Thời gian load model cũng bị tính tiền |
-| Cold start web | `min_containers=1` cho container web (CPU rẻ) | Bỏ được độ trễ ở lần truy cập đầu |
-| Import + khởi tạo nặng | Bật memory snapshot của Modal cho phần import/nạp weights vào RAM | Kiểm tra tài liệu xem phiên bản hiện tại đã snapshot được state trên GPU chưa |
-| Dịch theo batch tuần tự | Chạy song song vài batch dịch (Gemini/OpenAI đều chịu được) | Marian chạy local thì giới hạn ở GPU, không song song được nhiều |
+| ~~Slow Whisper~~ ✅ **done** | `core/transcriber.py` has 2 backends; the default `WHISPER_BACKEND=auto` prefers faster-whisper (CUDA `float16`, CPU `int8`) and falls back to openai-whisper if it can't initialize | Measured **1.6–1.95×** on recognition (not the advertised 3–4×, possibly due to the 4 GB GPU) |
+| ~~Sequential TTS calls~~ ✅ **done** | `synthesize_all()` runs in parallel with a `ThreadPoolExecutor`, 8 threads by default (`TTS_CONCURRENCY`) | Measured **68.5 s → 6.1 s**. Whole pipeline 114.2 s → 49.4 s |
+| GPU container cold start | `@modal.enter()` loads models + Volume cache; a longer `scaledown_window` keeps containers warm between jobs | Model load time is billed too |
+| ~~Web cold start~~ ✅ **done** | `min_containers=1` for the (cheap, CPU) web container | Removes the first-visit delay |
+| Heavy imports + init | Enable Modal memory snapshots for imports/loading weights into RAM | Check whether the current version can snapshot GPU state |
+| Sequential translation batches | Run a few translation batches in parallel (Gemini/OpenAI handle it) | Local Marian is GPU-bound and can't parallelize much |
 
-### Số đo thực tế (29.08.2026)
+### Real measurements (2026-08-29)
 
-Video 86 giây, Whisper `base`, MarianMT, edge-tts, máy dev: **GTX 1650 laptop, 4 GB VRAM**.
+86 s video, Whisper `base`, MarianMT, edge-tts, dev machine: **GTX 1650 laptop, 4 GB VRAM**.
 
-**TTS song song** — đo hai lần liên tiếp trên cùng máy:
+**Parallel TTS** — two back-to-back runs on the same machine:
 
-| Bước | Tuần tự | Song song 8 luồng |
+| Step | Sequential | Parallel, 8 threads |
 |---|---|---|
-| Whisper | 26,3s | 26,3s |
-| Dịch (Marian) | 16,1s | 14,1s |
-| TTS (11 segment) | **68,5s** | **6,1s** |
-| Ghép ffmpeg | 2,0s | 2,0s |
-| **Tổng** | **114,2s** | **49,4s** |
+| Whisper | 26.3 s | 26.3 s |
+| Translation (Marian) | 16.1 s | 14.1 s |
+| TTS (11 segments) | **68.5 s** | **6.1 s** |
+| ffmpeg mux | 2.0 s | 2.0 s |
+| **Total** | **114.2 s** | **49.4 s** |
 
-**faster-whisper vs openai-whisper** — chỉ riêng bước nhận dạng, ba lần đo:
+**faster-whisper vs openai-whisper** — recognition step only, three measurements:
 
-| Điều kiện | openai-whisper | faster-whisper | Tỉ lệ |
+| Condition | openai-whisper | faster-whisper | Ratio |
 |---|---|---|---|
-| Đo riêng, model vừa tải | 14,2s | 7,3s | 1,95× |
-| Đo riêng, model đã cache | 11,1s | 6,4s | 1,73× |
-| Trong pipeline, máy đang nóng | 65,9s | 40,5s | 1,63× |
+| Standalone, model freshly downloaded | 14.2 s | 7.3 s | 1.95× |
+| Standalone, model cached | 11.1 s | 6.4 s | 1.73× |
+| Inside the pipeline, machine hot | 65.9 s | 40.5 s | 1.63× |
 
-> **Cảnh báo về số liệu:** máy dev là GPU laptop 4 GB và bị throttle nhiệt rõ rệt sau
-> vài lần chạy liên tiếp — cùng một cấu hình cho ra 49,4s lúc máy nguội và 125,5s sau
-> nhiều lần chạy. Vì vậy **chỉ nên tin các so sánh đo liền kề nhau**, đừng so số tổng
-> giữa các lần chạy cách xa nhau. Con số đáng tin cho việc chọn GPU sẽ đến từ Phase 2,
-> khi mỗi job chạy trong một container Modal riêng.
+> **Caveat on these numbers:** the dev machine is a 4 GB laptop GPU that throttles noticeably
+> after a few consecutive runs — the same configuration gave 49.4 s cold and 125.5 s after many
+> runs. **Only trust comparisons measured back to back**; don't compare totals from runs far
+> apart. Numbers worth using for GPU choice come from Modal, where each job gets its own container.
 >
-> Mức cải thiện của TTS song song cũng phụ thuộc độ dài segment: với vài segment rất
-> ngắn (~1 giây) thì song song không nhanh hơn, thậm chí chậm hơn chút vì chi phí luồng.
+> The parallel TTS gain also depends on segment length: with a few very short segments (~1 s)
+> parallelism is no faster, even slightly slower due to thread overhead.
 
-faster-whisper cũng cắt segment khác đi một chút (12 segment thay vì 11 trên cùng video),
-nội dung nhận dạng tương đương.
+faster-whisper also segments slightly differently (12 segments instead of 11 on the same video),
+with equivalent recognition content.
 
-Chọn GPU: Whisper `base`/`small` chạy thoải mái trên **T4** hoặc **L4**. Chỉ lên A10G/A100 khi thật sự
-cần `large` — đắt hơn nhiều mà với model nhỏ thì không nhanh hơn tương ứng.
+GPU choice: Whisper `base`/`small` run comfortably on a **T4** or **L4**. Only move to A10G/A100
+if you really need `large` — much more expensive and not proportionally faster for small models.
 
-## Demo cũ (MarianMT, trước khi dùng LLM)
+## Old demo (MarianMT, before LLM translation)
 
-Bản lồng tiếng đời đầu: dịch bằng MarianMT (model EN→VI fine-tune riêng), giọng edge-tts đặt
-đúng thời điểm từng đoạn Whisper. MarianMT nay đã bị khoá khỏi lựa chọn của người dùng — nó dịch
-sai trong im lặng khi nguồn không phải tiếng Anh và không dịch được sang Nhật/Trung/Hàn; code
-vẫn giữ để tham khảo.
+The first-generation dub: translated with MarianMT (a custom fine-tuned EN→VI model), edge-tts voice
+placed at each Whisper segment's timestamp. MarianMT is now hidden from users — it silently
+mistranslates non-English sources and can't translate into Japanese/Chinese/Korean; the code is
+kept for reference.
 
-### Video gốc
+### Original video
 
 https://github.com/user-attachments/assets/458dfa22-e69a-4aa6-b86b-cb6ddb3e952f
 
-### Bản lồng tiếng (MarianMT)
+### Dubbed (MarianMT)
 
 https://github.com/user-attachments/assets/3c90c685-9d6f-4107-a983-cd66ad8e9376
 
-## Ghi chú về video demo trong repo
+## Notes on demo videos in the repo
 
-- Video lớn hơn 100 MB thì dùng Git LFS hoặc đính kèm ở GitHub Releases.
-- Muốn phát trực tiếp trong README: kéo thả video vào ô soạn thảo của GitHub để lấy link
-  `user-attachments`, đặt link trên một dòng riêng.
-- `demo/` không được đóng vào image Modal (xem `SOURCE_IGNORE` trong `modal_app.py`).
+- Videos over 100 MB should use Git LFS or be attached to GitHub Releases.
+- To play a video inline in the README: drag it into a GitHub editor box to get a
+  `user-attachments` link, and put the link on its own line.
+- `demo/` is not baked into the Modal image (see `SOURCE_IGNORE` in `modal_app.py`).
