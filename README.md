@@ -361,6 +361,8 @@ the project owner has the rights to use.
 	  mailer.py         job status emails
 	  cli.py            flask create-admin, flask set-role
 	  errors.py         uniform JSON/HTML errors
+	  extensions.py     shared Flask extensions (db, login, rate limiter...)
+	  legal.py          privacy policy and terms of use
 	core/               pipeline (no Flask dependency)
 	  pipeline.py       orchestrates the two dubbing phases + script narration
 	  transcriber.py    Whisper + word-timestamp sentence splitting
@@ -384,8 +386,12 @@ the project owner has the rights to use.
 	  youtube.py        uploads video, subtitles, thumbnail, playlist to YouTube
 	  fonts/            Be Vietnam Pro, JetBrains Mono (OFL)
 	  voices/           sample files for the Nora and Narrator voices
+	  voice_previews.py preview sentence for each voice
+	config/settings.py  settings, read from environment variables
+	utils/              ffmpeg runner with timeouts, audio / subtitle / file helpers
 	scripts/            make_voice_previews.py — generates voice preview files
 	                    preview_episode.py — previews an episode's hand-coded scenes locally
+	                    stock_video_demo.py — local stock-footage prototype (edge-tts + Pixabay)
 	static/voices/      per-voice preview files
 	assets/             Tailwind source, Blender file for the landing-page hero
 	demo/               demo videos (see Demo)
@@ -434,6 +440,12 @@ Run the tests (no torch/whisper needed):
 
 	pip install -r requirements-dev.txt
 	pytest
+
+After changing Tailwind classes in the templates or JS, rebuild the stylesheet and commit
+`static/css/app.css` (a test checks that it is up to date):
+
+	npm install
+	npm run build:css
 
 ## Deploying on Modal
 
