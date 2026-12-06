@@ -30,7 +30,7 @@ from app.voices import (
 from config.settings import (
     FFMPEG_BIN,
     MAX_UPLOAD_MB,
-    SCRIPT_MAX_CHARS,
+    script_max_chars_for,
     FFPROBE_BIN,
     DEEPSEEK_API_KEY,
     DEEPSEEK_MODEL,
@@ -161,7 +161,7 @@ def _render_tool(mode: str):
         default_gemini_model=GEMINI_MODEL,
         usage=get_usage(current_user).as_dict(),
         max_upload_mb=MAX_UPLOAD_MB,
-        script_max_chars=SCRIPT_MAX_CHARS,
+        script_max_chars=script_max_chars_for(current_user),
         stock_enabled=bool(PIXABAY_API_KEY),
     )
 

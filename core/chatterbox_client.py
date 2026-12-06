@@ -23,6 +23,10 @@ from typing import Any, List, Optional
 #: prepare_conditionals) — mẫu ngắn hơn thì lặp lại cho đủ.
 MIN_REF_SEC = 5.5
 
+#: Số câu mỗi lần gọi EnglishCloner. Turbo đọc từng câu, ~0,9 lần thời gian thực trên T4;
+#: câu dài nhất 250 ký tự ~15 giây giọng, nên 60 câu vẫn dưới ~15 phút, xa mốc 1800 s.
+REMOTE_BATCH = 60
+
 _local_tts: Any = None
 _local_lock = threading.Lock()
 
@@ -94,7 +98,11 @@ def synthesize(texts: List[str], ref_wav: Optional[bytes] = None) -> List[bytes]
         import modal
 
         cloner = modal.Cls.from_name(MODAL_APP_NAME, "EnglishCloner")()
-        return cloner.synthesize.remote(texts, ref_wav)
+        # Mỗi lô một lần .remote(): kịch bản dài (VIP) không chạm timeout 1800 s của EnglishCloner.
+        out: List[bytes] = []
+        for i in range(0, len(texts), REMOTE_BATCH):
+            out += cloner.synthesize.remote(texts[i:i + REMOTE_BATCH], ref_wav)
+        return out
 
     global _local_tts
     with _local_lock:

@@ -22,7 +22,7 @@ from config.settings import (
     OUTPUT_DIR,
     RATELIMIT_UPLOAD,
     SCRIPT_LANGUAGES,
-    SCRIPT_MAX_CHARS,
+    script_max_chars_for,
     CLONE_SAMPLE_LANGUAGE,
     DEEPSEEK_API_KEY,
     DEEPSEEK_MODEL,
@@ -219,11 +219,12 @@ def create_script_job():
     text = (request.form.get("script") or "").strip()
     if not text:
         return jsonify({"error": "Hãy dán kịch bản cần đọc."}), 400
-    if len(text) > SCRIPT_MAX_CHARS:
+    max_chars = script_max_chars_for(current_user)
+    if len(text) > max_chars:
         def count(n: int) -> str:
             return f"{n:,}".replace(",", ".")
 
-        return jsonify({"error": f"Kịch bản dài {count(len(text))} ký tự, vượt giới hạn {count(SCRIPT_MAX_CHARS)} — "
+        return jsonify({"error": f"Kịch bản dài {count(len(text))} ký tự, vượt giới hạn {count(max_chars)} — "
                                  "hãy chia thành nhiều phần."}), 400
     sentences = split_script(text)
     if not sentences:
