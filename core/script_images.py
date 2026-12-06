@@ -294,7 +294,8 @@ def make_slideshow(images: List[Path], slides: List[Slide], audio: Path, output:
             ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-i", str(audio),
              "-vf", "fps=25,hue=s=0,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage",
              "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(output)],
-            timeout=1800, error_message="Không ghép được ảnh minh hoạ thành video.",
+            # Mã hoá lại cả video: kịch bản dài (VIP) cần thêm thời gian theo độ dài giọng đọc.
+            timeout=max(1800, int(2 * slides[-1][2])), error_message="Không ghép được ảnh minh hoạ thành video.",
         )
     finally:
         listing.unlink(missing_ok=True)

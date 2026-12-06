@@ -23,6 +23,10 @@ from typing import Any, List, Optional
 # T4 với cả 103 câu một lần — xem README).
 BATCH_SIZE = 32
 
+#: Số câu mỗi lần gọi VoiceCloner. VieNeu đọc theo lô, ~25 giây cho 103 câu trên T4,
+#: nên 400 câu một lượt còn rất xa mốc 1800 s.
+REMOTE_BATCH = 400
+
 _local_tts: Any = None
 _local_lock = threading.Lock()
 
@@ -76,7 +80,11 @@ def synthesize(texts: List[str], voice: Optional[str] = None, ref_wav: Optional[
         import modal
 
         cloner = modal.Cls.from_name(MODAL_APP_NAME, "VoiceCloner")()
-        return cloner.synthesize.remote(texts, voice, ref_wav)
+        # Mỗi lô một lần .remote(): kịch bản dài (VIP) không chạm timeout 1800 s của VoiceCloner.
+        out: List[bytes] = []
+        for i in range(0, len(texts), REMOTE_BATCH):
+            out += cloner.synthesize.remote(texts[i:i + REMOTE_BATCH], voice, ref_wav)
+        return out
 
     global _local_tts
     with _local_lock:

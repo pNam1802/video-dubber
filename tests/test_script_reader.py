@@ -127,6 +127,47 @@ def test_script_rejects_empty_too_long_and_wrong_engine(app, as_user, monkeypatc
     assert response.status_code == 202 and captured["config"].target_language == "vi"
 
 
+def test_vip_gets_longer_script_limit(app, monkeypatch):
+    from config.settings import SCRIPT_MAX_CHARS, SCRIPT_MAX_CHARS_UNLIMITED
+    from app.models import Role
+    from tests.conftest import login, make_user
+
+    with app.app_context():
+        make_user("vera", role=Role.VIP)
+    as_vip = login(app, "vera")
+    # Câu ngắn để split_script không phải cắt: VIP qua được mức của thành viên thường...
+    long_script = "Xin chào. " * (SCRIPT_MAX_CHARS // 10 + 10)
+    assert _post_script(as_vip, monkeypatch, script=long_script)[0].status_code == 202
+    # ...nhưng vẫn có trần riêng.
+    too_long = "a" * (SCRIPT_MAX_CHARS_UNLIMITED + 1)
+    assert _post_script(as_vip, monkeypatch, script=too_long)[0].status_code == 400
+    assert f"{SCRIPT_MAX_CHARS_UNLIMITED:,}".replace(",", ".") in as_vip.get("/").get_data(as_text=True)
+
+
+def test_remote_tts_is_called_in_batches(monkeypatch):
+    import sys
+    import types
+
+    from core import chatterbox_client, vieneu_client
+
+    calls = []
+
+    class FakeCloner:
+        def __init__(self):
+            self.synthesize = types.SimpleNamespace(remote=lambda texts, *a: calls.append(len(texts)) or list(texts))
+
+    fake_modal = types.SimpleNamespace(Cls=types.SimpleNamespace(from_name=lambda *a: FakeCloner))
+    monkeypatch.setitem(sys.modules, "modal", fake_modal)
+    monkeypatch.setattr("config.settings.JOB_RUNNER", "modal")
+    texts = [f"câu {i}" for i in range(chatterbox_client.REMOTE_BATCH * 2 + 5)]
+    assert chatterbox_client.synthesize(texts) == texts
+    assert calls == [chatterbox_client.REMOTE_BATCH] * 2 + [5]
+    calls.clear()
+    texts = [f"câu {i}" for i in range(vieneu_client.REMOTE_BATCH + 1)]
+    assert vieneu_client.synthesize(texts) == texts
+    assert calls == [vieneu_client.REMOTE_BATCH, 1]
+
+
 def test_script_clone_needs_sample_in_that_language(app, as_user, user, monkeypatch):
     form = {"script": "Hello there.", "target_language": "en", "tts_engine": "chatterbox", "tts_voice": "mine"}
     assert _post_script(as_user, monkeypatch, **form)[0].status_code == 400

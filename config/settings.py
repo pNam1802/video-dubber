@@ -188,6 +188,15 @@ OUTPUT_LOUDNORM = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,aformat=sample_
 # ~20.000 ky tu ~ 20-25 phut giong doc — Chatterbox doc tung cau (~0,9 lan
 # thoi gian thuc tren T4), dai hon nua se cham timeout 1800s cua EnglishCloner.
 SCRIPT_MAX_CHARS = 20_000
+# VIP va admin: ~100.000 ky tu ~ 2 gio giong doc. Giong GPU duoc goi theo tung lo
+# (core/chatterbox_client.py, core/vieneu_client.py) nen khong lo nao cham 1800s;
+# tran con lai la timeout cua Composer (modal_app.py) va ngan sach Modal.
+SCRIPT_MAX_CHARS_UNLIMITED = _env_int("SCRIPT_MAX_CHARS_UNLIMITED", 100_000)
+
+
+def script_max_chars_for(user) -> int:
+    """Han muc ky tu kich ban cua mot nguoi dung: VIP/admin duoc nhieu hon."""
+    return SCRIPT_MAX_CHARS_UNLIMITED if getattr(user, "is_unlimited", False) else SCRIPT_MAX_CHARS
 SCRIPT_LANGUAGES = {"vi", "en"}
 
 # DeepSeek dung API tuong thich OpenAI — xem core/translator/deepseek_translator.py.

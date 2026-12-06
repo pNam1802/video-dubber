@@ -223,7 +223,9 @@ class Dubber:
     volumes={"/data": data_volume},
     secrets=secrets,
     env=RUNTIME_ENV,
-    timeout=3600,
+    # 6 gio: kich ban VIP toi 100.000 ky tu (~2 gio giong doc Chatterbox) + ve anh + ghep.
+    # Container CPU cho GPU tra ket qua gan nhu khong ton tien.
+    timeout=6 * 3600,
     scaledown_window=60,
 )
 class Composer:

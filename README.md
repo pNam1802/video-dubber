@@ -265,7 +265,8 @@ the project owner has the rights to use.
 - [`core/script_reader.py`](core/script_reader.py): splits sentences by paragraph/punctuation
   (sentences over 250 characters are split further), synthesizes them and joins with 0.35 s pauses
   (0.9 s between paragraphs), exports a −14 LUFS mp3 + SRT. Limited to 20,000 characters
-  (`SCRIPT_MAX_CHARS`) to stay under the 1800 s timeout of `EnglishCloner`.
+  (`SCRIPT_MAX_CHARS`); VIP and admin accounts get 100,000 (`SCRIPT_MAX_CHARS_UNLIMITED`). GPU
+  voices are requested in batches so no single call reaches the 1800 s timeout of the cloners.
 - [`core/script_images.py`](core/script_images.py): Gemini reads the whole script and builds a
   storyboard; character appearance is written **once** and inserted verbatim into every prompt so
   characters stay consistent; images change only at sentence boundaries. If Gemini fails, images
