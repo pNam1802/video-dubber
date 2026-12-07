@@ -228,6 +228,19 @@ def test_translate_lines_keeps_line_count():
         cs.translate_lines("ctx", ["một", "hai"], "en", ask=lambda p: {"lines": ["x"]})
 
 
+def test_translate_lines_in_chunks():
+    lines = [f"câu {i}" for i in range(cs.SUBTITLE_CHUNK * 2 + 5)]
+    calls = []
+
+    def ask(prompt):
+        n = int(prompt.rsplit("exactly ", 1)[1].split()[0])
+        calls.append(n)
+        return {"lines": [f"line {len(calls)}.{i}" for i in range(n)]}
+
+    out = cs.translate_lines("ctx", lines, "en", ask=ask)
+    assert len(out) == len(lines) and calls == [cs.SUBTITLE_CHUNK, cs.SUBTITLE_CHUNK, 5]
+
+
 def test_srt_and_clock_format():
     assert cs.srt_text(["Xin chào"], [(61.5, 63.25)]) == "1\n00:01:01,500 --> 00:01:03,250\nXin chào\n"
     assert cs.clock(75) == "1:15" and cs.clock(3725) == "1:02:05"

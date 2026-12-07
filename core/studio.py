@@ -295,13 +295,24 @@ MIN_CHAPTERS, MIN_CHAPTER_SEC = 3, 10.0
 
 
 def translate_lines(context: str, lines: List[str], target: str, ask: Callable[[str], dict] = _ask_json) -> List[str]:
-    """Dịch từng câu phụ đề, GIỮ ĐÚNG số dòng để mỗi câu dịch nằm đúng mốc thời gian câu gốc."""
+    """Dịch từng câu phụ đề, GIỮ ĐÚNG số dòng để mỗi câu dịch nằm đúng mốc thời gian câu gốc.
+    Dịch theo cụm SUBTITLE_CHUNK dòng: video dài (~180 câu) dịch một lượt thì LLM hay trả lệch số dòng."""
+    out: List[str] = []
+    for start in range(0, len(lines), SUBTITLE_CHUNK):
+        out += _translate_chunk(context, lines[start:start + SUBTITLE_CHUNK], target, ask)
+    return out
+
+
+SUBTITLE_CHUNK = 40
+
+
+def _translate_chunk(context: str, lines: List[str], target: str, ask: Callable[[str], dict]) -> List[str]:
     numbered = "\n".join(f"{i + 1}. {line}" for i, line in enumerate(lines))
     prompt = (f"{context}\n\nTranslate these subtitle lines into natural {LANG_NAMES[target]}. Translate each "
               "line on its own (it will be shown at the same time as the original line), keep it short, follow "
               f"the glossary.\n{numbered}\n\nReturn JSON: {{\"lines\": [exactly {len(lines)} translated strings, "
               "same order]}}")
-    for _ in range(2):  # số dòng lệch thì hỏi lại một lần
+    for _ in range(3):  # số dòng lệch thì hỏi lại
         out = ask(prompt).get("lines")
         if isinstance(out, list) and len(out) == len(lines):
             return [" ".join(str(x).split()) for x in out]
