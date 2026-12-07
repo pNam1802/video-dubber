@@ -16,6 +16,10 @@ Xem trước trên máy (không tốn Modal), mỗi cảnh ra một mp4 và mộ
 
     PYTHONUTF8=1 python scripts/preview_episode.py s1e01 [--only tên_hàm]
 
+Bản tiếng Anh có chữ trên hình riêng: viết cảnh dạng `def tên(sc, spec, k, lang="vi")`, kịch bản `<module>_en.txt`
+cùng ranh giới câu với bản Việt, rồi thêm `<module>_en.py` gồm BOARD giống hệt và mỗi cảnh một dòng
+`def tên(sc, s, k): _vi.tên(sc, s, k, "en")` (bảng phân cảnh chỉ nhận cảnh có dòng `def` thật). Ví dụ: s6e01.
+
 Thumbnail: thêm hàm `thumbnail(sc, k, lang)` (vẽ tĩnh, khung 1280x720). Lúc đăng YouTube app tự vẽ và đặt thumbnail.
 Xem trước: `python scripts/preview_episode.py s1e01 --thumb --lang en`.
 
