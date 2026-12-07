@@ -511,7 +511,7 @@ def idempotent(sc, s, k, lang="vi"):
     btn.move_to(LEFT * 4.6 + UP * 0.9)
     x1 = k.label("× 1", 30, k.INK, bold=True).next_to(btn, RIGHT, buff=0.3)
     x10 = k.label("× 10", 30, k.INK, bold=True).next_to(x1, RIGHT, buff=0.6)
-    same = card(k, t("= vẫn một thang máy tới", "= still one elevator comes"), k.GREEN, 26, 24).next_to(x10, RIGHT, buff=0.5)
+    same = card(k, t("= vẫn một thang máy tới", "= still one elevator comes"), k.GREEN, 26, 32).next_to(x10, RIGHT, buff=0.5)
     sc.run(FadeIn(btn), run_time=0.3)
     sc.run(Indicate(btn, color=k.GOLD), FadeIn(x1), run_time=0.4)
     sc.run(Indicate(btn, color=k.GOLD), FadeIn(x10), run_time=0.4)
@@ -784,7 +784,7 @@ def closing(sc, s, k, lang="vi"):
 # ── Thumbnail 1280x720 ───────────────────────────────────────
 THUMB_TEXT = {
     "vi": ("ÔN THI CCAR-P  ·  TẬP 2", "Vẽ kiến trúc", "hệ thống Claude", "6 khối + 4 câu luyện đề"),
-    "en": ("CCAR-P EXAM PREP  ·  EP 2", "Architect a", "Claude system", "6 boxes + 4 practice questions"),
+    "en": ("CCAR-P EXAM PREP  ·  EP 2", "Architect a", "Claude system", "6 boxes + 4 practice Qs"),
 }
 
 
