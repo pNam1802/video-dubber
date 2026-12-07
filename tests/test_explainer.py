@@ -211,7 +211,9 @@ def test_episode_board_points_at_real_scenes():
         tree = ast.parse(module.read_text(encoding="utf-8"))
         board = next(ast.literal_eval(n.value) for n in tree.body
                      if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "BOARD")
-        sentences = split_script((folder / f"{module.stem}_vi.txt").read_text(encoding="utf-8"))
+        # Bản tiếng Anh của một tập (<gốc>_en.py) đọc kịch bản <gốc>_en.txt.
+        script = f"{module.stem}.txt" if module.stem.endswith("_en") else f"{module.stem}_vi.txt"
+        sentences = split_script((folder / script).read_text(encoding="utf-8"))
         assert board[0][0] == 0 and [s for s, _ in board] == sorted({s for s, _ in board})
         assert board[-1][0] < len(sentences)
         for _, name in board:
