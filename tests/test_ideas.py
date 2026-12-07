@@ -110,6 +110,18 @@ def test_ideas_flow(app, as_admin, monkeypatch):
     assert [e["number"] for e in series["episodes"]] == [1, 2] and series["error"] is None
 
 
+def test_add_blank_episode(app, as_user, as_admin):
+    sid = _series(app)
+    assert as_admin.post(f"/api/studio/series/{sid}/episodes", json={"title": "  "}).status_code == 400
+    assert as_user.post(f"/api/studio/series/{sid}/episodes", json={"title": "x"}).status_code == 403
+    res = as_admin.post(f"/api/studio/series/{sid}/episodes", json={"title": " Tập  hai ", "goal": "mục tiêu"})
+    assert res.status_code == 201
+    ep = res.get_json()
+    assert ep["number"] == 2 and ep["title"] == "Tập hai" and ep["goal"] == "mục tiêu"
+    series = as_admin.get(f"/api/studio/series/{sid}").get_json()
+    assert [e["number"] for e in series["episodes"]] == [1, 2]
+
+
 def test_ideas_are_admin_and_owner_only(app, as_user, as_admin):
     sid = _series(app)
     assert as_user.get(f"/api/studio/series/{sid}/ideas").status_code == 403

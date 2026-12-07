@@ -754,6 +754,22 @@ def idea_to_episode(idea_id: int):
     return jsonify({"idea": idea.as_dict(), "episode": episode.as_dict()}), 201
 
 
+@bp.post("/api/studio/series/<int:series_id>/episodes")
+@require_admin
+def add_episode(series_id: int):
+    """Thêm một tập trống vào cuối lộ trình (tập tự viết tay, không qua agent hay ý tưởng)."""
+    series = _own_series(series_id)
+    body = request.get_json(silent=True) or {}
+    title = " ".join(str(body.get("title", "")).split())[:200]
+    if not title:
+        return jsonify({"error": "Hãy đặt tên tập."}), 400
+    number = max([e.number for e in series.episodes] or [0]) + 1
+    episode = Episode(number=number, title=title, goal=" ".join(str(body.get("goal", "")).split())[:1000])
+    series.episodes.append(episode)
+    db.session.commit()
+    return jsonify(episode.as_dict()), 201
+
+
 @bp.get("/quan-tri/xuong-kich-ban/xem-thu/<path:filename>")
 @require_admin_page
 def serve_preview(filename: str):
