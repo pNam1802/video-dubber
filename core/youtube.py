@@ -213,3 +213,18 @@ def set_thumbnail(token: str, video_id: str, png: bytes) -> None:
     _check(requests.post(f"{UPLOAD_API}/thumbnails/set", params={"videoId": video_id, "uploadType": "media"},
                          headers={"Authorization": f"Bearer {token}", "Content-Type": "image/png"},
                          data=png, timeout=TIMEOUT * 2), "Không đặt được thumbnail")
+
+
+def set_title(token: str, video_id: str, title: str) -> None:
+    """Đổi tiêu đề video đã đăng. videos.update thay cả snippet nên đọc snippet cũ rồi chỉ sửa title."""
+    auth = {"Authorization": f"Bearer {token}"}
+    items = _check(requests.get(f"{API}/videos", params={"part": "snippet", "id": video_id}, headers=auth,
+                                timeout=TIMEOUT), "Không đọc được video").get("items") or []
+    if not items:
+        raise YouTubeError("Không tìm thấy video trên kênh.")
+    snippet = items[0]["snippet"]
+    body = {key: snippet[key] for key in ("description", "tags", "categoryId", "defaultLanguage",
+                                          "defaultAudioLanguage") if snippet.get(key)}
+    body["title"] = _plain(title, 100)
+    _check(requests.put(f"{API}/videos", params={"part": "snippet"}, headers=auth,
+                        json={"id": video_id, "snippet": body}, timeout=TIMEOUT), "Không đổi được tiêu đề")
