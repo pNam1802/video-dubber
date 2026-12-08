@@ -22,6 +22,7 @@ Module này không đụng tới database: nhận/trả dict thuần để test 
 from __future__ import annotations
 
 import json
+import re
 from typing import Callable, Dict, List, Tuple
 
 from core.script_images import ask_gemini_json
@@ -357,13 +358,35 @@ def _int(value) -> int:
         return -1
 
 
+EPISODE_WORD = {"vi": "Tập", "en": "Ep"}
+_NUMBERED = re.compile(r"^(?P<series>.+?) · (?:Tập|Ep) \d+: (?P<subject>.+)$")
+
+
+def numbered_title(series: str, number: int, subject: str, lang: str) -> str:
+    """Tiêu đề YouTube cố định khuôn "<series> · Tập N: <chủ đề>" để cả loạt xếp theo số tập."""
+    head = f"{_text(series, 40)} · {EPISODE_WORD[lang]} {number}: "
+    return head + _text(subject, max(10, 100 - len(head)))
+
+
+def series_prefix(titles: List[str]) -> str:
+    """Tên loạt đã dùng ở tiêu đề các tập trước (bản cùng thứ tiếng) để mọi tập dùng chung một tên."""
+    for title in titles:
+        match = _NUMBERED.match(title or "")
+        if match:
+            return match["series"]
+    return ""
+
+
 def youtube_package(context: str, episode: dict, lang: str, lines: List[str],
-                    timings: List[Tuple[float, float]], ask: Callable[[str], dict] = _ask_json) -> dict:
+                    timings: List[Tuple[float, float]], ask: Callable[[str], dict] = _ask_json,
+                    series: str = "") -> dict:
     numbered = "\n".join(f"[{i}] ({clock(t[0])}) {line}" for i, (line, t) in enumerate(zip(lines, timings)))
     data = ask(
         f"{context}\n\nWrite the YouTube metadata, in {LANG_NAMES[lang]}, for episode {episode['number']} "
         f"\"{episode['title']}\" of this educational series. Narration (sentence index, start time):\n{numbered}\n\n"
-        "Return JSON: {\"title\": catchy but honest, max 90 characters, include the series topic keyword, "
+        "Return JSON: {\"series_name\": the series name in that language, max 30 characters, "
+        "\"subject\": what this episode is about, catchy but honest, max 60 characters, without the series name "
+        "or episode number, "
         "\"description\": 3-5 short paragraphs (what you will learn, why it matters, who it is for), no "
         "timestamps, no links, \"tags\": 8-15 search tags, \"chapters\": [{\"title\": 2-6 words, \"sentence\": "
         "index of the sentence where the chapter starts}] 4-8 chapters, the first at sentence 0}"
@@ -372,5 +395,8 @@ def youtube_package(context: str, episode: dict, lang: str, lines: List[str],
     description = _text(data.get("description"), 4000)
     if marks:
         description += "\n\n" + "\n".join(f"{clock(m['time'])} {m['title']}" for m in marks)
-    return {"title": _text(data.get("title"), 100) or episode["title"], "description": description,
+    subject = _text(data.get("subject") or data.get("title"), 100) or episode["title"]
+    name = series or _text(data.get("series_name"), 40)
+    title = numbered_title(name, episode["number"], subject, lang) if name else subject
+    return {"title": title, "description": description,
             "tags": _strings(data.get("tags"), 20, 40), "chapters": marks}

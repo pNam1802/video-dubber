@@ -254,7 +254,7 @@ def test_publish_step_makes_both_subtitles_and_package(app, as_admin, fake_agent
     monkeypatch.setattr("app.storage.commit_volume", lambda: None)
     monkeypatch.setattr("app.storage.locate_file", lambda path: path)
     monkeypatch.setattr(cs, "translate_lines", lambda ctx, lines, target: [f"EN {line}" for line in lines])
-    monkeypatch.setattr(cs, "youtube_package", lambda ctx, ep, lang, lines, timings: {
+    monkeypatch.setattr(cs, "youtube_package", lambda ctx, ep, lang, lines, timings, series="": {
         "title": "Token là gì?", "description": "Mô tả\n\n0:00 Mở đầu", "tags": ["llm"],
         "chapters": [{"time": 0.0, "title": "Mở đầu"}]})
     series_id, ep_id = _drafted_episode(as_admin)
@@ -452,3 +452,19 @@ def test_series_title_and_description_can_be_edited(as_admin, fake_agent):
     assert res.get_json()["description"] == "Kể lại bài giảng."
     assert as_admin.patch(f"/api/studio/series/{series_id}", json={"title": "   "}).status_code == 400
     assert as_admin.get(f"/api/studio/series/{series_id}").get_json()["title"] == "Học AI cùng GS. Lý"
+
+
+def test_retitle_youtube_pack(app, as_admin, fake_agent):
+    from app.models import Episode, db
+    series_id, ep_id = _drafted_episode(as_admin)
+    url = f"/api/studio/episodes/{ep_id}/youtube_title"
+    assert as_admin.post(url, json={"lang": "vi"}).status_code == 400  # chưa có gói YouTube
+    with app.app_context():
+        ep = db.session.get(Episode, ep_id)
+        ep.title, ep.publish = "Token là gì?", {"vi": {"title": "Cũ"}}
+        db.session.commit()
+    assert as_admin.post(url, json={"lang": "vi"}).status_code == 400  # chưa biết tên loạt
+    res = as_admin.post(url, json={"lang": "vi", "series": "Ôn thi"})
+    assert res.status_code == 200 and res.get_json()["publish"]["vi"]["title"] == "Ôn thi · Tập 1: Token là gì?"
+    res = as_admin.post(url, json={"lang": "vi", "subject": "Mở đầu"})  # tên loạt lấy từ tiêu đề đã có
+    assert res.get_json()["publish"]["vi"]["title"] == "Ôn thi · Tập 1: Mở đầu"

@@ -275,7 +275,7 @@ def _step_publish(episode: Episode, lang: str) -> None:
     from app.models import JobStatus
     from app.storage import commit_volume
     from config.settings import OUTPUT_DIR
-    from core.studio import srt_text, translate_lines, youtube_package
+    from core.studio import series_prefix, srt_text, translate_lines, youtube_package
 
     job = db.session.get(Job, getattr(episode, f"job_{lang}_id") or 0)
     if job is None or job.status != JobStatus.DONE or not job.video_name:
@@ -294,7 +294,9 @@ def _step_publish(episode: Episode, lang: str) -> None:
     names = {lang: f"{stem}.{lang}.srt", other: f"{stem}.{other}.srt"}
     (OUTPUT_DIR / names[lang]).write_text(srt_text(lines, timings), encoding="utf-8")
     (OUTPUT_DIR / names[other]).write_text(srt_text(translated, timings), encoding="utf-8")
-    package = youtube_package(context, episode.as_dict(), lang, lines, timings)
+    earlier = [((e.publish or {}).get(lang) or {}).get("title", "") for e in episode.series.episodes if e.id != episode.id]
+    series = series_prefix(earlier) or (episode.series.title if lang == "vi" else "")
+    package = youtube_package(context, episode.as_dict(), lang, lines, timings, series=series)
     episode.publish = {**(episode.publish or {}), lang: {**package, "job_id": job.id, "srt": names}}
     commit_volume()
 
@@ -675,6 +677,46 @@ def upload_youtube(episode_id: int):
     db.session.commit()
     start_task(current_app._get_current_object(), episode.task, episode.id)
     return jsonify(episode.as_dict()), 202
+
+
+@bp.post("/api/studio/episodes/<int:episode_id>/youtube_title")
+@require_admin
+def retitle_youtube(episode_id: int):
+    """Đổi tiêu đề bản `lang` (gói YouTube, và video trên kênh nếu đã đăng). Không gửi title thì
+    đặt theo khuôn "<loạt> · Tập N: <chủ đề>", giữ tên loạt của các tập khác và chủ đề cũ."""
+    from config.settings import GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+    from core import youtube as yt
+    from core.studio import numbered_title, series_prefix
+
+    episode = _own_episode(episode_id)
+    body = request.get_json(silent=True) or {}
+    lang = body.get("lang")
+    if lang not in LANGUAGES:
+        return jsonify({"error": "Ngôn ngữ không hợp lệ."}), 400
+    pack = (episode.publish or {}).get(lang)
+    if not pack:
+        return jsonify({"error": "Bản này chưa có gói YouTube."}), 400
+    title = str(body.get("title") or "").strip()
+    if not title:
+        series = str(body.get("series") or "").strip() or series_prefix(
+            [((e.publish or {}).get(lang) or {}).get("title", "") for e in episode.series.episodes])
+        subject = str(body.get("subject") or "").strip() or episode.title
+        if not series:
+            return jsonify({"error": "Chưa biết tên loạt cho tiêu đề."}), 400
+        title = numbered_title(series, episode.number, subject, lang)
+    video_id = (pack.get("youtube") or {}).get("id")
+    if video_id:
+        if not current_user.youtube_token:
+            return jsonify({"error": "Chưa kết nối kênh YouTube."}), 400
+        try:
+            token = yt.access_token(yt.unseal(current_user.youtube_token, current_app.config["SECRET_KEY"]),
+                                    GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)
+            yt.set_title(token, video_id, title)
+        except yt.YouTubeError as exc:
+            return jsonify({"error": str(exc)[:300]}), 502
+    episode.publish = {**episode.publish, lang: {**pack, "title": title[:100]}}
+    db.session.commit()
+    return jsonify(episode.as_dict())
 
 
 # ── Ý tưởng mỗi ngày ─────────────────────────────────────────

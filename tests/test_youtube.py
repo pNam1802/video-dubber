@@ -199,3 +199,21 @@ def test_set_thumbnail_posts_png(monkeypatch):
     yt.set_thumbnail("tok", "VID", b"\x89PNG")
     assert seen["url"].endswith("/thumbnails/set") and seen["params"] == {"videoId": "VID", "uploadType": "media"}
     assert seen["ctype"] == "image/png" and seen["data"] == b"\x89PNG"
+
+
+def test_set_title_keeps_other_snippet_fields(monkeypatch):
+    sent = {}
+    old = {"title": "Cũ", "description": "Mô tả", "tags": ["a"], "categoryId": "27", "channelId": "C"}
+    monkeypatch.setattr(yt.requests, "get", lambda url, params, headers, timeout: _Res(200, {"items": [{"snippet": old}]}))
+
+    def put(url, params, headers, json, timeout):
+        sent.update(json)
+        return _Res(200, {})
+
+    monkeypatch.setattr(yt.requests, "put", put)
+    yt.set_title("tok", "VID", "Ôn thi · Tập 1: Mở đầu")
+    assert sent == {"id": "VID", "snippet": {"title": "Ôn thi · Tập 1: Mở đầu", "description": "Mô tả",
+                                              "tags": ["a"], "categoryId": "27"}}
+    monkeypatch.setattr(yt.requests, "get", lambda url, params, headers, timeout: _Res(200, {"items": []}))
+    with pytest.raises(yt.YouTubeError):
+        yt.set_title("tok", "VID", "x")
