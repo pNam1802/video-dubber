@@ -66,6 +66,39 @@ class _RateLimiter:
 
 #: Một bộ giới hạn cho cả container: mọi job/luồng Gemini TTS cùng chia hạn mức.
 _GEMINI_LIMITER = _RateLimiter(GEMINI_TTS_RPM)
+#: Giây chờ tối đa cho một câu Gemini TTS (hết giờ thì call_with_retry thử lại).
+_GEMINI_TIMEOUT = 90.0
+
+
+#: Hạn chót cho một lần gọi SDK (gồm các lần SDK tự thử lại sau 429 theo phút,
+#: mỗi lần chờ tới ~60s). Quá mức này là SDK đang chờ hạn mức ngày hồi lại.
+_GEMINI_DEADLINE = 240.0
+
+
+def _with_deadline(func, seconds: float):
+	"""Chạy func() trên luồng nền daemon; quá `seconds` thì báo TimeoutError (luồng
+	treo bị bỏ lại, không giữ tiến trình khi thoát)."""
+	box: dict = {}
+
+	def target():
+		try:
+			box["value"] = func()
+		except BaseException as exc:  # noqa: BLE001 — chuyển lỗi về luồng gọi
+			box["error"] = exc
+
+	worker = threading.Thread(target=target, daemon=True, name="gemini-call")
+	worker.start()
+	worker.join(seconds)
+	if worker.is_alive():
+		raise TimeoutError(f"quá {seconds:.0f}s")
+	if "error" in box:
+		raise box["error"]
+	return box["value"]
+
+
+class GeminiQuotaExhausted(RuntimeError):
+	"""Hết hạn mức Gemini TTS trong ngày: thử lại hay đọc câu khác cũng vô ích.
+	Cả job dừng hẳn thay vì rơi về edge-tts từng câu (video lẫn hai giọng)."""
 _EDGE_BACKOFF = 1.0
 
 # Engine chạy trên GPU riêng, đọc cả video trong một lần gọi rồi lấy từng câu
@@ -107,6 +140,8 @@ class TTSEngine:
 		self.gemini_style = GEMINI_TTS_STYLES.get(self.language, GEMINI_TTS_STYLES["vi"])
 		self._gemini_client = None
 		self._gemini_lock = threading.Lock()
+		#: Khác rỗng khi đã hết hạn mức Gemini trong ngày (thông báo lỗi để báo người dùng).
+		self._gemini_quota_out = ""
 		#: Token âm thanh Gemini đã dùng — để ghi log chi phí thật.
 		self.gemini_audio_tokens = 0
 		#: Giọng mẫu người dùng tải lên (giọng "mine" của VieNeu/Chatterbox).
@@ -137,13 +172,27 @@ class TTSEngine:
 
 		if tasks:
 			workers = min(self.concurrency, len(tasks))
+			if self.engine == "gemini" and GEMINI_TTS_RPM > 0:
+				# Hạn mức/phút quyết định tốc độ; nhiều luồng chỉ thêm request đứng chờ.
+				workers = min(workers, 2)
+			done = [0]
+			done_lock = threading.Lock()
+
+			def run(task):
+				outcome = self._synthesize_segment(*task)
+				with done_lock:
+					done[0] += 1
+					if done[0] % 10 == 0 or done[0] == len(tasks):
+						print(f"[TTS] Đã đọc {done[0]}/{len(tasks)} câu", flush=True)
+				return outcome
+
 			if workers > 1:
 				print(f"[TTS] Tổng hợp {len(tasks)} segment với {workers} luồng song song...")
 				with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="tts") as pool:
 					# pool.map giữ nguyên thứ tự đầu vào nên segment không bị đảo.
-					outcomes = list(pool.map(lambda task: self._synthesize_segment(*task), tasks))
+					outcomes = list(pool.map(run, tasks))
 			else:
-				outcomes = [self._synthesize_segment(*task) for task in tasks]
+				outcomes = [run(task) for task in tasks]
 
 			for pair, err_msg in outcomes:
 				if pair is not None:
@@ -169,6 +218,8 @@ class TTSEngine:
 		try:
 			self._synthesize_checked(text, out)
 			return (segment, out), None
+		except GeminiQuotaExhausted:
+			raise
 		except Exception as exc:
 			# Fallback to gTTS for non-gTTS engines
 			if self.engine != "gtts":
@@ -202,6 +253,8 @@ class TTSEngine:
 				self._trim_silence(out)
 				self._check_audio(out, text)
 				return
+			except GeminiQuotaExhausted:
+				raise
 			except Exception as exc:
 				last_exc = exc
 		raise RuntimeError(str(last_exc)) from last_exc
@@ -367,7 +420,35 @@ class TTSEngine:
 		client = self._gemini_client
 
 		def call():
+			if self._gemini_quota_out:
+				raise GeminiQuotaExhausted(self._gemini_quota_out)
 			_GEMINI_LIMITER.wait()
+			try:
+				return _with_deadline(create, _GEMINI_DEADLINE)
+			except TimeoutError as exc:
+				# SDK tự thử lại theo header Retry-After, bỏ qua cả timeout lẫn
+				# retry_options: hết hạn mức ngày ("retry in 22h") là luồng ngủ gần
+				# một ngày (job #134 đứng 44 phút). Quá hạn chót = coi như hết hạn mức.
+				self._gemini_quota_out = (
+					"Gemini TTS không trả lời sau "
+					f"{_GEMINI_DEADLINE:.0f}s — thường là đã hết hạn mức trong ngày của API key "
+					"(Tier 1: 100 câu/ngày). Nâng tier hoặc chọn giọng khác."
+				)
+				raise GeminiQuotaExhausted(self._gemini_quota_out) from exc
+			except Exception as exc:
+				if "per day" in str(exc).lower():
+					# Không chép nguyên lỗi gốc: chữ "rate limit" trong đó khiến
+					# call_with_retry coi là lỗi tạm thời và thử lại vô ích.
+					wait = re.search(r"retry in ([0-9hms]+)", str(exc))
+					self._gemini_quota_out = (
+						"Đã hết hạn mức Gemini TTS trong ngày của API key (Tier 1: 100 câu/ngày)"
+						+ (f", hồi lại sau {wait.group(1)}" if wait else "")
+						+ ". Nâng tier hoặc chọn giọng khác."
+					)
+					raise GeminiQuotaExhausted(self._gemini_quota_out) from exc
+				raise
+
+		def create():
 			return client.interactions.create(
 				model=GEMINI_TTS_MODEL,
 				input=[{
@@ -380,6 +461,9 @@ class TTSEngine:
 				}],
 				response_format={"type": "audio"},
 				generation_config={"speech_config": [{"voice": self.voice_name}]},
+				# Không đặt thì chờ vô hạn: một request treo giữ pool.map mãi (job #134
+				# đứng ở "Đang đọc 148 câu" hơn 40 phút). Bình thường ~5s/câu.
+				timeout=_GEMINI_TIMEOUT,
 			)
 
 		# Dính 429 thì hạn mức phút này đã hết: chờ lâu (cỡ vài giây tới nửa phút) rồi mới thử lại.

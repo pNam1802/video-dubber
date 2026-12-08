@@ -41,3 +41,88 @@ def test_rate_limiter_shared_across_threads(monkeypatch):
     for t in threads:
         t.join()
     assert sorted(slept) == [1.0, 2.0, 3.0]
+
+
+class _QuotaError(Exception):
+    status_code = 429
+
+
+def _gemini_engine(monkeypatch, tmp_path, create):
+    from types import SimpleNamespace
+
+    from core.translator import llm_common
+    from core.tts_engine import TTSEngine
+
+    monkeypatch.setattr(tts_engine, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(tts_engine._GEMINI_LIMITER, "interval", 0.0)
+    monkeypatch.setattr(llm_common.time, "sleep", lambda s: None)
+    engine = TTSEngine(engine="gemini", voice="male", language="vi", tts_dir=tmp_path)
+    engine._gemini_client = SimpleNamespace(interactions=SimpleNamespace(create=create))
+    return engine
+
+
+def test_daily_quota_stops_whole_job_without_fallback(monkeypatch, tmp_path):
+    import pytest
+
+    from core.transcriber import Segment
+    from core.tts_engine import GeminiQuotaExhausted
+
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        raise _QuotaError("Rate limit exceeded for model x (limit: 100 requests per day on Tier 1). Please retry in 22h48m51s")
+
+    engine = _gemini_engine(monkeypatch, tmp_path, create)
+    monkeypatch.setattr(engine, "_synthesize_edge", lambda *a, **k: pytest.fail("không được rơi về edge-tts"))
+    segments = [Segment(start=i, end=i + 1, text=f"Câu thử số {i} đủ dài.") for i in range(5)]
+    with pytest.raises(GeminiQuotaExhausted, match="22h48m51s"):
+        engine.synthesize_all(segments)
+    # Mỗi luồng (tối đa 2 với Gemini) gọi nhiều nhất một lần: sau đó dừng ngay, không thử lại.
+    assert 1 <= len(calls) <= 2
+    assert calls[0]["timeout"] == tts_engine._GEMINI_TIMEOUT
+
+
+def test_per_minute_limit_is_retried(monkeypatch, tmp_path):
+    from core.tts_engine import GeminiQuotaExhausted
+
+    attempts = []
+
+    def create(**kwargs):
+        attempts.append(1)
+        raise _QuotaError("Rate limit exceeded (limit: 10 requests per minute on Tier 1)")
+
+    engine = _gemini_engine(monkeypatch, tmp_path, create)
+    try:
+        engine._synthesize_gemini("Câu thử.", tmp_path / "a.mp3")
+    except GeminiQuotaExhausted:
+        raise AssertionError("hạn mức phút không phải hạn mức ngày")
+    except Exception:
+        pass
+    assert len(attempts) == 6
+
+
+def test_hung_sdk_call_stops_job(monkeypatch, tmp_path):
+    import threading as th
+
+    import pytest
+
+    from core.tts_engine import GeminiQuotaExhausted
+
+    release = th.Event()
+    calls = []
+
+    def create(**kwargs):
+        calls.append(1)
+        release.wait(5)  # SDK ngủ chờ Retry-After
+
+    engine = _gemini_engine(monkeypatch, tmp_path, create)
+    monkeypatch.setattr(tts_engine, "_GEMINI_DEADLINE", 0.2)
+    try:
+        with pytest.raises(GeminiQuotaExhausted, match="không trả lời"):
+            engine._synthesize_gemini("Câu thử.", tmp_path / "a.mp3")
+        with pytest.raises(GeminiQuotaExhausted):
+            engine._synthesize_gemini("Câu sau.", tmp_path / "b.mp3")
+    finally:
+        release.set()
+    assert len(calls) == 1
