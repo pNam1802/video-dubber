@@ -24,11 +24,13 @@ import s6e01 as _e1  # noqa: E402
 
 _tr, _box, _question, _mark, _wipe = _e1._tr, _e1._box, _e1._question, _e1._mark, _e1._wipe
 
+# Không có cảnh practice_intro: chỉ dài ~8 giây, dưới ngưỡng gộp cảnh (tổng thời lượng / 81 ≈ 8,2 giây)
+# nên bộ ghép cảnh nhập luôn q1 vào nó; để recap kéo qua lời mời luyện đề, q1 giữ cảnh riêng.
 BOARD = [(0, "series_open"), (2, "the_question"), (5, "ladder"), (18, "augmented"), (27, "five_patterns"),
          (30, "chaining"), (37, "routing"), (44, "parallel"), (53, "orchestrator"), (59, "evaluator"),
          (65, "confusion"), (70, "agent_intro"), (77, "agent_loop"), (87, "brakes"), (96, "decision"),
          (111, "apply_cases"), (116, "principles"), (121, "framework_trap"), (124, "recap"),
-         (129, "practice_intro"), (132, "q1"), (145, "q2"), (157, "q3"), (169, "q4"), (177, "closing")]
+         (132, "q1"), (145, "q2"), (157, "q3"), (169, "q4"), (177, "closing")]
 
 
 def _arr(k, a, b, color=None, width=4):
@@ -138,7 +140,8 @@ def ladder(sc, s, k, lang="vi"):
     sc.wait_until(sc.at(8))
     sc.run(Indicate(boxes[2], color=k.PINK), run_time=0.6)
     sc.wait_until(sc.at(9))
-    cons = k.label(t("linh hoạt · nhưng tốn, chậm, khó đoán", "flexible · but costly, slow, unpredictable"), 20, k.PINK)
+    cons = k.label(t("linh hoạt · nhưng tốn, chậm, khó đoán", "flexible · but costly, slow, unpredictable"), 20, k.PINK,
+                   width_chars=24)
     cons.next_to(boxes[2], DOWN, buff=0.15)
     sc.run(FadeIn(cons), run_time=0.4)
     sc.wait_until(sc.at(10))
@@ -153,7 +156,8 @@ def ladder(sc, s, k, lang="vi"):
     climb.move_to(LEFT * 4.3 + UP * 0.75)
     sc.run(FadeIn(climb, shift=UP * 0.15), run_time=0.4)
     sc.wait_until(sc.at(12))
-    meas = k.label(t("bằng con số đo được, không bằng cảm giác", "with a measured number, not a feeling"), 20, k.GREEN)
+    meas = k.label(t("bằng con số đo được, không bằng cảm giác", "with a measured number, not a feeling"), 20, k.GREEN,
+                   width_chars=24)
     meas.next_to(climb, DOWN, buff=0.15)
     sc.run(FadeIn(meas), run_time=0.4)
 
@@ -271,7 +275,7 @@ def routing(sc, s, k, lang="vi"):
     sc.wait_until(sc.at(2))
     inp = k.label(t("Tin nhắn", "Message"), 24, k.MUTED, bold=True).move_to(LEFT * 6.0 + UP * 0.6)
     router = _box(k, "Router", t("model nhỏ, nhanh", "small, fast model"), k.GREEN, w=2.8, h=1.3).move_to(LEFT * 2.9 + UP * 0.6)
-    hs = [_box(k, a, b, getattr(k, c), w=4.0, h=1.0, size=22, sub_size=17).move_to(RIGHT * 3.6 + UP * y)
+    hs = [_box(k, a, b, getattr(k, c), w=4.0, h=1.0, size=22, sub_size=17).move_to(RIGHT * 3.2 + UP * y)
           for (a, b, c), y in zip(((t("Hoàn tiền", "Refunds"), t("model mạnh", "strong model"), "PINK"),
                                    (t("Đổi phòng", "Room changes"), t("công cụ đặt phòng", "booking tools"), "GOLD"),
                                    (t("Câu hỏi thường gặp", "Common questions"), t("model nhỏ", "small model"), "ACCENT")),
@@ -441,10 +445,10 @@ def confusion(sc, s, k, lang="vi"):
     ask = k.label(t("AI CHIA VIỆC?", "WHO SPLITS THE WORK?"), 40, k.GOLD, bold=True).move_to(DOWN * 2.3)
     sc.run(FadeOut(same), Write(ask), run_time=0.6)
     sc.wait_until(sc.at(3))
-    la = card(k, t("code chia sẵn → song song", "code splits it → parallel"), k.PURPLE, 22, 30).move_to(LEFT * 3.4 + DOWN * 3.3)
+    la = card(k, t("code chia sẵn → song song", "code splits it → parallel"), k.PURPLE, 22, 34).move_to(LEFT * 3.4 + DOWN * 3.2)
     sc.run(FadeIn(la, shift=UP * 0.1), Indicate(code, color=k.PURPLE), run_time=0.5)
     sc.wait_until(sc.at(4))
-    ra = card(k, t("Claude chia → orchestrator", "Claude splits it → orchestrator"), k.ORANGE, 22, 30).move_to(RIGHT * 3.4 + DOWN * 3.3)
+    ra = card(k, t("Claude chia → orchestrator", "Claude splits it → orchestrator"), k.ORANGE, 22, 34).move_to(RIGHT * 3.4 + DOWN * 3.2)
     sc.run(FadeIn(ra, shift=UP * 0.1), Indicate(think, color=k.ORANGE), run_time=0.5)
 
 
@@ -527,7 +531,8 @@ def agent_loop(sc, s, k, lang="vi"):
     for i, n in enumerate((nodes[1], nodes[2], nodes[3], nodes[0])):
         sc.run(err.animate.move_to(n.get_center()).scale(1.6), run_time=0.4)
     sc.wait_until(sc.at(9))
-    brake = card(k, t("phanh = một phần của thiết kế", "brakes = part of the design"), k.GOLD, 24, 30).move_to(RIGHT * 4.3 + DOWN * 1.4)
+    brake = card(k, t("phanh = một phần của thiết kế", "brakes = part of the design"), k.GOLD, 24, 30)
+    brake.to_edge(RIGHT, buff=0.5).set_y(-1.4)
     sc.run(FadeIn(brake, shift=UP * 0.1), run_time=0.4)
 
 

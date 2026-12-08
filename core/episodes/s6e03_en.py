@@ -16,7 +16,7 @@ BOARD = [(0, "series_open"), (2, "the_question"), (5, "ladder"), (18, "augmented
          (30, "chaining"), (37, "routing"), (44, "parallel"), (53, "orchestrator"), (59, "evaluator"),
          (65, "confusion"), (70, "agent_intro"), (77, "agent_loop"), (87, "brakes"), (96, "decision"),
          (111, "apply_cases"), (116, "principles"), (121, "framework_trap"), (124, "recap"),
-         (129, "practice_intro"), (132, "q1"), (145, "q2"), (157, "q3"), (169, "q4"), (177, "closing")]
+         (132, "q1"), (145, "q2"), (157, "q3"), (169, "q4"), (177, "closing")]
 
 
 def series_open(sc, s, k):
