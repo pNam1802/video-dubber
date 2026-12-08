@@ -247,6 +247,11 @@ WHISPER_BACKEND = os.getenv("WHISPER_BACKEND", "auto").strip().lower()
 # chay tuan tu khien buoc nay chiem phan lon thoi gian pipeline.
 TTS_CONCURRENCY = _env_int("TTS_CONCURRENCY", 8)
 
+# Gemini TTS Tier 1 chi cho 10 request/phut moi model: 8 luong song song + thu lai
+# sau ~1s het luot rat nhanh, cau hong roi ve edge-tts (lan giong giua video).
+# Gioi han so lan goi moi phut trong mot container; 0 = khong gioi han.
+GEMINI_TTS_RPM = _env_int("GEMINI_TTS_RPM", 9)
+
 # Sau proxy (Modal, nginx), request.remote_addr la IP cua proxy — moi nguoi dung
 # se chung mot o rate limit. Bat ProxyFix de doc X-Forwarded-For.
 # CHI bat khi that su dung sau proxy, khong thi header nay gia mao duoc.

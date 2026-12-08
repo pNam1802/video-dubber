@@ -26,6 +26,7 @@ from config.settings import (
 	FFMPEG_TIMEOUT,
 	GEMINI_API_KEY,
 	GEMINI_TTS_MODEL,
+	GEMINI_TTS_RPM,
 	GEMINI_TTS_STYLES,
 	NARRATOR_VOICE_REF,
 	NORA_VOICE_REF,
@@ -42,6 +43,29 @@ from utils.proc import run_command
 # goi song song. Het luot thu thi segment roi ve gTTS — GIONG KHAC HAN giua
 # chung video — nen thu lai nhieu hon va gian cach dai hon truoc khi bo cuoc.
 _EDGE_ATTEMPTS = 6
+
+
+class _RateLimiter:
+	"""Giãn cách các lần gọi để không quá `per_minute` lần/phút (dùng chung mọi luồng)."""
+
+	def __init__(self, per_minute: int):
+		self.interval = 60.0 / per_minute if per_minute > 0 else 0.0
+		self._lock = threading.Lock()
+		self._next = 0.0
+
+	def wait(self) -> None:
+		if not self.interval:
+			return
+		with self._lock:
+			now = time.monotonic()
+			slot = max(now, self._next)
+			self._next = slot + self.interval
+		if slot > now:
+			time.sleep(slot - now)
+
+
+#: Một bộ giới hạn cho cả container: mọi job/luồng Gemini TTS cùng chia hạn mức.
+_GEMINI_LIMITER = _RateLimiter(GEMINI_TTS_RPM)
 _EDGE_BACKOFF = 1.0
 
 # Engine chạy trên GPU riêng, đọc cả video trong một lần gọi rồi lấy từng câu
@@ -342,8 +366,9 @@ class TTSEngine:
 				self._gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 		client = self._gemini_client
 
-		interaction = call_with_retry(
-			lambda: client.interactions.create(
+		def call():
+			_GEMINI_LIMITER.wait()
+			return client.interactions.create(
 				model=GEMINI_TTS_MODEL,
 				input=[{
 					"type": "user_input",
@@ -355,9 +380,10 @@ class TTSEngine:
 				}],
 				response_format={"type": "audio"},
 				generation_config={"speech_config": [{"voice": self.voice_name}]},
-			),
-			what="Gemini TTS",
-		)
+			)
+
+		# Dính 429 thì hạn mức phút này đã hết: chờ lâu (cỡ vài giây tới nửa phút) rồi mới thử lại.
+		interaction = call_with_retry(call, what="Gemini TTS", attempts=6, base_delay=8.0, max_delay=40.0)
 		audio = AudioSegment.from_file(io.BytesIO(base64.b64decode(interaction.output_audio.data)), format="wav")
 		audio.export(str(output_path), format=output_path.suffix.lstrip(".") or "mp3")
 
