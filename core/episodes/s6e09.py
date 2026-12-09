@@ -248,7 +248,7 @@ def prefill(sc, s, k, lang="vi"):
     sc.wait_until(sc.at(2))
     err = card(k, t("Claude 4.6+ → lỗi 400", "Claude 4.6+ → 400 error"), k.PINK, 24, 30, pad=0.3)
     err.next_to(old, DOWN, buff=0.4)
-    sc.run(Create(strike(k, old)), FadeIn(err, shift=UP * 0.1), run_time=0.5)
+    sc.run(Create(strike(k, old[1][2])), FadeIn(err, shift=UP * 0.1), run_time=0.5)
     sc.wait_until(sc.at(3))
     new = code_card(k, ["structured outputs", "schema: {", '  "tier": "A" | "B" | "C",', '  "reason": string', "}"], k.GREEN, 20)
     _fit(new, 5.8).move_to(RIGHT * 3.5 + UP * 0.6)
@@ -266,7 +266,7 @@ def choose(sc, s, k, lang="vi"):
 
     def yn(text, a, b):
         m = k.label(text, 16, k.MUTED, bold=True)
-        m.move_to((a + b) / 2 + UP * 0.05).shift(LEFT * 0.3 if b[0] < a[0] else RIGHT * 0.3)
+        m.move_to((a + b) / 2).shift((LEFT if b[0] < a[0] else RIGHT) * (0.25 + m.width / 2 + 0.15) + UP * 0.12)
         return m
 
     sc.wait_until(sc.at(1))
@@ -379,7 +379,7 @@ def q2(sc, s, k, lang="vi"):
         t("Chuyển sang model Claude mới hơn thì gặp lỗi 400. Code thêm tin nhắn assistant cuối chứa “{” để ép ra JSON. Họ nên làm gì?",
           "After moving to a newer Claude model they get a 400 error. Their code adds a final assistant message “{” to force JSON. What should they do?"),
         [t("Gửi lại cùng yêu cầu cho tới khi thành công", "Resend the same request until it succeeds"),
-         t("Điền sẵn “```json” thay cho dấu ngoặc nhọn", "Prefill “```json” instead of the brace"),
+         t("Điền sẵn chữ json mở khối code, thay cho dấu ngoặc nhọn", "Prefill an opening json code block instead of the brace"),
          t("Bỏ phần điền sẵn, dùng structured outputs với schema", "Remove the prefill, use structured outputs with a schema"),
          t("Quay lại hẳn model cũ để giữ được prefill", "Go back to the old model for good to keep prefill")],
         t("MỘT ĐÁP ÁN", "SINGLE ANSWER"))
