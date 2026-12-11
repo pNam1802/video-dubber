@@ -245,18 +245,20 @@ def test_illustrated_script_job_shows_video(app, as_user, monkeypatch, tmp_path)
 
 
 def test_script_page_offers_recap_or_stock(as_user, monkeypatch):
-    """Có PIXABAY_API_KEY: cho chọn Manhwa recap (mặc định) hoặc Video stock.
-    Chưa có key: chỉ còn recap, gửi qua ô ẩn. Kiểu nhân vật luôn chọn được."""
+    """Có PIXABAY_API_KEY: cho chọn Manhwa recap (mặc định), Video stock hoặc Chỉ âm thanh.
+    Chưa có key: mất Video stock, vẫn còn recap và Chỉ âm thanh. Kiểu nhân vật luôn chọn được."""
     import app.main as main
 
     monkeypatch.setattr(main, "PIXABAY_API_KEY", "key")
     html = as_user.get("/doc-kich-ban").get_data(as_text=True)
     assert 'name="script_images" value="recap" checked' in html
     assert 'name="script_images" value="stock"' in html
+    assert 'name="script_images" value="none"' in html
     for style in script_images.RECAP_CHARACTER_STYLES:
         assert f'name="recap_style" value="{style}"' in html
 
     monkeypatch.setattr(main, "PIXABAY_API_KEY", "")
     html = as_user.get("/doc-kich-ban").get_data(as_text=True)
-    assert '<input type="hidden" name="script_images" value="recap">' in html
+    assert 'name="script_images" value="recap" checked' in html
+    assert 'name="script_images" value="none"' in html
     assert 'name="script_images" value="stock"' not in html
