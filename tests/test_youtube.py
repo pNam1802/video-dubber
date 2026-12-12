@@ -182,10 +182,14 @@ def test_create_playlist(monkeypatch, as_admin, app):
         User.query.filter_by(username="boss").one().youtube_token = yt.seal("rt", app.config["SECRET_KEY"])
         db.session.commit()
     monkeypatch.setattr(yt, "access_token", lambda rt, cid, sec: "at")
-    monkeypatch.setattr(yt, "create_playlist", lambda token, title, description: "PL" + title)
+    made = []
+    monkeypatch.setattr(yt, "create_playlist", lambda token, title, description, privacy: made.append(privacy) or "PL" + title)
     assert as_admin.post("/api/youtube/playlists", json={"title": " "}).status_code == 400
     res = as_admin.post("/api/youtube/playlists", json={"title": "  Kiểm   chứng "})
     assert res.status_code == 201 and res.get_json() == {"id": "PLKiểm chứng", "title": "Kiểm chứng"}
+    assert as_admin.post("/api/youtube/playlists", json={"title": "mock", "privacy": "private"}).status_code == 201
+    assert as_admin.post("/api/youtube/playlists", json={"title": "mock", "privacy": "secret"}).status_code == 400
+    assert made == ["public", "private"]
 
 
 def test_set_thumbnail_posts_png(monkeypatch):
