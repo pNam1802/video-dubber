@@ -73,3 +73,8 @@ design/
 # Node: chi dung de bien dich Tailwind, khong phai app Node.
 # static/css/app.css thi VAN commit — image Modal khong co Node de tu build.
 node_modules/
+
+# Tập chữa đề thi thử: nội dung đề có bản quyền, chỉ để trên máy (vẫn được modal deploy mang lên)
+core/episodes/private/
+core/episodes/ccarp_m*
+data/ccarp/

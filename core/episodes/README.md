@@ -25,3 +25,14 @@ Xem trước: `python scripts/preview_episode.py s1e01 --thumb --lang en`.
 
 Dùng trong video: `python scripts/preview_episode.py s1e01 --board` in ra bảng phân cảnh dạng
 `{"layout": "custom", "module": ..., "scene": ...}`. Dán bảng đó vào Xưởng (hoặc PATCH `storyboard_vi`), deploy, rồi tạo video.
+
+## Tập chữa đề thi thử (dựng từ dữ liệu)
+
+`_mockexam.py` vẽ mỗi câu thành một cảnh: tình huống (tuỳ chọn) » đề tiếng Anh + thẻ từ khoá » 4 lựa chọn »
+đáp án đúng » lý do từng lựa chọn sai » mẹo. Lời giảng viết trong một file plan JSON, rồi:
+
+    PYTHONUTF8=1 python scripts/build_mock_episode.py <plan.json> <exams.json>
+
+sinh `<module>_vi.txt`, `<module>.py` (BOARD + mỗi câu một hàm) và `private/<module>.json`.
+Đề thi có bản quyền nên ba file này nằm trong .gitignore (`core/episodes/ccarp_m*`, `core/episodes/private/`);
+`modal deploy` vẫn mang chúng lên vì `add_local_dir` không đọc .gitignore. Đừng đăng các tập này lên YouTube.
