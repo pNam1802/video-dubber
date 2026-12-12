@@ -93,7 +93,8 @@ def playlists():
 @bp.post("/api/youtube/playlists")
 @require_admin
 def new_playlist():
-    """Tạo danh sách phát công khai cho một series mới, khỏi phải vào YouTube Studio tạo tay."""
+    """Tạo danh sách phát cho một series mới, khỏi phải vào YouTube Studio tạo tay.
+    Mặc định công khai; gửi "privacy": "private" / "unlisted" để tạo danh sách riêng tư / không công khai."""
     from core.youtube import YouTubeError, access_token, create_playlist, unseal
 
     if not current_user.youtube_token:
@@ -102,10 +103,13 @@ def new_playlist():
     title = " ".join(str(body.get("title") or "").split())
     if not title:
         return jsonify({"error": "Hãy nhập tên danh sách phát."}), 400
+    privacy = str(body.get("privacy") or "public")
+    if privacy not in ("public", "unlisted", "private"):
+        return jsonify({"error": "Chế độ hiển thị không hợp lệ."}), 400
     try:
         token = access_token(unseal(current_user.youtube_token, current_app.config["SECRET_KEY"]),
                              GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET)
-        playlist_id = create_playlist(token, title, str(body.get("description") or ""))
+        playlist_id = create_playlist(token, title, str(body.get("description") or ""), privacy)
     except YouTubeError as exc:
         return jsonify({"error": str(exc)}), 502
     return jsonify({"id": playlist_id, "title": title[:150]}), 201
