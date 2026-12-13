@@ -40,6 +40,8 @@ from typing import List, Optional, Tuple
 from utils.proc import run_command
 
 MODES = ("none", "few", "scenes", "manga", "recap", "stock", "explainer", "stickman")
+# Âm thanh kiểu Người que: hiệu ứng + nhạc nền / chỉ hiệu ứng / chỉ giọng đọc.
+STICKMAN_SOUNDS = ("full", "sfx", "none")
 # Kiểu nhân vật của chế độ "recap" (xem core/recap.style_cast). Ảnh mẫu từng
 # kiểu ở static/recap_styles/<kiểu>.jpg cho nút "Xem mẫu" trên form.
 # Kiểu đầu tiên là mặc định (khách chọn "sunflower" ngày 06/11/2026).
@@ -309,7 +311,8 @@ def illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: 
                work_dir: Path, mode: str, progress=lambda percent, message: None,
                recap_style: str = RECAP_CHARACTER_STYLES[0], recap_pacing: str = RECAP_PACINGS[0],
                explainer_board: list | None = None,
-               explainer_quality: str = "720p", background_music: str | None = None) -> dict:
+               explainer_quality: str = "720p", background_music: str | None = None,
+               stickman_sound: str = "full") -> dict:
     """Toàn bộ bước ảnh minh hoạ. Trả về thời gian từng bước (giây)."""
     import time
 
@@ -325,7 +328,7 @@ def illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: 
     if mode == "stickman":
         from core import stickman
 
-        return stickman.render(sentences, timings, audio, output, work_dir, progress)
+        return stickman.render(sentences, timings, audio, output, work_dir, progress, sound=stickman_sound)
     if mode == "stock":
         from core import stock_footage
 

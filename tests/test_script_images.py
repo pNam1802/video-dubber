@@ -266,6 +266,8 @@ def test_script_page_offers_recap_or_stock(as_user, monkeypatch):
         assert f'name="recap_style" value="{style}"' in html
     for pacing in script_images.RECAP_PACINGS:
         assert f'name="recap_pacing" value="{pacing}"' in html
+    for value in script_images.STICKMAN_SOUNDS:
+        assert f'name="stickman_sound" value="{value}"' in html
 
     monkeypatch.setattr(main, "PIXABAY_API_KEY", "")
     html = as_user.get("/doc-kich-ban").get_data(as_text=True)
@@ -277,13 +279,19 @@ def test_script_page_offers_recap_or_stock(as_user, monkeypatch):
 def test_script_job_accepts_stickman_mode(as_user, monkeypatch):
     response, captured = _post_script(as_user, monkeypatch, script_images="stickman")
     assert response.status_code == 202 and captured["config"].script_images == "stickman"
+    assert captured["config"].stickman_sound == "full"
+    response, captured = _post_script(as_user, monkeypatch, script_images="stickman", stickman_sound="sfx")
+    assert response.status_code == 202 and captured["config"].stickman_sound == "sfx"
+    response, captured = _post_script(as_user, monkeypatch, script_images="stickman", stickman_sound="loud")
+    assert captured["config"].stickman_sound == "full"
 
 
 def test_illustrate_dispatches_stickman(monkeypatch, tmp_path):
     from core import stickman
 
     seen = {}
-    monkeypatch.setattr(stickman, "render", lambda *a, **k: seen.update(args=a) or {"stickman": 1.0})
+    monkeypatch.setattr(stickman, "render", lambda *a, **k: seen.update(args=a, kw=k) or {"stickman": 1.0})
     out = script_images.illustrate(["Một."], [(0.0, 1.0)], tmp_path / "a.mp3", tmp_path / "o.mp4", tmp_path,
                                    "stickman")
     assert out == {"stickman": 1.0} and seen["args"][0] == ["Một."]
+    assert seen["kw"]["sound"] == "full"

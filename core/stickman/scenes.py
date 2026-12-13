@@ -348,6 +348,74 @@ LAYOUT_DRAW: Dict[str, Callable] = {
 }
 
 
+
+# ── Hiệu ứng âm thanh ──────────────────────────────────────
+# Mốc (giây trong cảnh) lấy đúng các hằng số ramp() của layout_* / hero() ở trên:
+# tiếng nằm ở lúc vật hiện ra, không rải theo từng chữ.
+PROP_SOUNDS = {"mug": "thud2", "phone": "click", "book": "page_open", "money": "coins", "letter": "page_place",
+               "lightbulb": "ding", "trophy": "ding", "star_badge": "ding", "laptop": "click", "heart": "pluck2",
+               "question": "question", "exclaim": "bing", "bed": "thump"}
+POSE_SOUNDS = {"trip": "thump", "shock": "bing", "cheer": "ding", "facepalm": "thud", "sip": "drink"}
+FACE_SOUNDS = {"shocked": "bing", "surprised": "bing"}
+WALK_RATE = {"walk": 7.5, "run": 11.0}  # như pose_at(): pha bước = t * rate
+CUE_GAP = 0.25  # hai tiếng sát hơn thế thì bỏ tiếng sau
+
+
+def figure_cues(fig: dict, dur: float, walk_in: bool = True) -> List[Tuple[float, str]]:
+    out = []
+    if fig["pose"] in WALK_RATE and walk_in:
+        # Chân chạm đất khi sin(pha) = ±1; đi vào trong min(2.2, nửa cảnh) như hero().
+        arrive, rate, k = min(2.2, dur * 0.5), WALK_RATE[fig["pose"]], 0
+        while (t := (math.pi / 2 + k * math.pi) / rate) < arrive:
+            out.append((t, ("step", "step2", "step3")[k % 3]))
+            k += 1
+    elif fig["pose"] in POSE_SOUNDS:
+        out.append((0.3, POSE_SOUNDS[fig["pose"]]))  # tư thế hoà từ "stand" trong 0,35 s
+    if fig["prop"] in PROP_SOUNDS:
+        out.append((0.45, PROP_SOUNDS[fig["prop"]]))  # đạo cụ hiện: ramp(lt, 0.3, 0.35)
+    return out
+
+
+def scene_cues(scene: dict, dur: float, marks: List[float]) -> List[Tuple[float, str]]:
+    """[(giây trong cảnh, tên tiếng)] của một cảnh."""
+    st = Stage(scene, 0.0, dur, marks, 0.0)
+    layout, out = scene["layout"], []
+    if layout in ("solo", "compare", "list") and scene["headline"]:
+        out.append((0.7, "scratch"))                       # gạch chân headline
+    if layout == "title":
+        out += [(0.3, "page"), (1.2, "scratch2")]
+    elif layout == "thought":
+        out.append((0.4, "pop"))
+    elif layout == "duo":
+        out += [(st.mark(i, 0.4 + i * dur / 2), "pop") for i, text in enumerate(scene["says"]) if text]
+    elif layout == "list":
+        items = scene["items"]
+        out += [(st.mark(i, 0.5 + i * dur / (len(items) + 1)), ("tick", "tick2")[i % 2]) for i in range(len(items))]
+    elif layout == "compare":
+        out += [(0.4 + i * 0.7, "pluck") for i in range(len(scene["bars"]))]
+    elif layout == "versus":
+        at = st.mark(1, dur * 0.45)
+        out.append((at - 0.2, "swish") if scene["sign"] == "→" else (at, "thud"))
+
+    if layout == "duo":
+        for fig in scene["figures"][:2]:
+            out += figure_cues(fig, dur)
+    elif layout == "crowd":
+        for i, fig in enumerate(scene["figures"]):
+            out += [(t + i * 0.35, name) for t, name in figure_cues(fig, dur, walk_in=False)]
+    else:
+        fig = dict(scene["figure"])
+        if layout == "title" and fig["pose"] in ("talk", "stand"):
+            fig["pose"] = "point"
+        out += figure_cues(fig, dur)
+    react = scene.get("react")
+    if react and "at_local" in react:
+        name = POSE_SOUNDS.get(react["pose"]) or FACE_SOUNDS.get(react["face"])
+        if name:
+            out.append((react["at_local"] + 0.3, name))     # đổi tư thế trong 0,4 s
+    return out
+
+
 # ── Dựng video ─────────────────────────────────────────────
 class Timeline:
     def __init__(self, board: List[dict], sentences: List[str], timings: List[Tuple[float, float]], total: float):
@@ -362,6 +430,18 @@ class Timeline:
             react = scene.get("react")
             if react:
                 react["at_local"] = max(0.0, timings[react["at"]][0] - self.starts[k])
+
+    def cues(self) -> List[Tuple[float, str]]:
+        """Mọi tiếng hiệu ứng của video, theo thời gian, không chồng sát nhau."""
+        found = []
+        for k, scene in enumerate(self.board):
+            t0, dur = self.starts[k], self.ends[k] - self.starts[k]
+            found += [(t0 + lt, name) for lt, name in scene_cues(scene, dur, self.marks[k]) if 0 <= lt < dur - 0.1]
+        kept: List[Tuple[float, str]] = []
+        for t, name in sorted(found):
+            if not kept or t - kept[-1][0] >= CUE_GAP:
+                kept.append((round(t, 3), name))
+        return kept
 
     def scene_at(self, t: float) -> int:
         k = 0
