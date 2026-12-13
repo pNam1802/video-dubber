@@ -124,6 +124,7 @@ TTS_VOICES: dict[str, dict[str, str]] = {
 	# (modal_app.py::EnglishCloner). "@builtin" la giong co san cua model.
 	"chatterbox": {
 		"narrator": "@narrator",    # giong ke chuyen mac dinh, xem NARRATOR_VOICE_REF
+		"audioview": "@audioview",  # giong "audio view my" clone tu mau khach gui, xem AUDIOVIEW_VOICE_REF
 		"female": "@builtin",
 		"mine": "@user",
 	},
@@ -158,6 +159,9 @@ NORA_VOICE_REF = ROOT_DIR / "core" / "voices" / "nora.wav"
 # trong 3 doan ung vien, chuan hoa -18 LUFS. Thay mau cu 10 giay (chi ~6 giay
 # tieng noi, doc nhanh) ngay 16/11/2026.
 NARRATOR_VOICE_REF = ROOT_DIR / "core" / "voices" / "narrator_en.wav"
+# Giong "audio view my" (issue #79): mau giong My khach gui 13/12/2026, cat
+# lang dau/cuoi con 11,7 giay, chuan hoa -18 LUFS nhu NARRATOR_VOICE_REF.
+AUDIOVIEW_VOICE_REF = ROOT_DIR / "core" / "voices" / "audioview_us.wav"
 # Giong mau nguoi dung tai len de clone: moi nguoi mot file
 # voices/user_<id>.wav tren volume du lieu.
 VOICE_SAMPLE_DIR = DATA_DIR / "voices"

@@ -240,3 +240,10 @@ def test_settings_page_shows_both_samples(as_user):
     html = as_user.get("/cai-dat").get_data(as_text=True)
     assert "Giọng mẫu Tiếng Việt" in html and "Giọng mẫu English" in html
     assert 'name="language" value="en"' in html
+
+
+def test_chatterbox_audioview_clones_bundled_sample(tmp_path):
+    from config.settings import AUDIOVIEW_VOICE_REF
+
+    engine = TTSEngine(engine="chatterbox", voice="audioview", tts_dir=tmp_path, language="en")
+    assert engine._chatterbox_ref() == AUDIOVIEW_VOICE_REF.read_bytes()
