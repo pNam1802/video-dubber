@@ -22,6 +22,7 @@ for _stream in (sys.stdout, sys.stderr):
             pass
 
 from config.settings import (
+	AUDIOVIEW_VOICE_REF,
 	FFMPEG_BIN,
 	FFMPEG_TIMEOUT,
 	GEMINI_API_KEY,
@@ -43,6 +44,8 @@ from utils.proc import run_command
 # goi song song. Het luot thu thi segment roi ve gTTS — GIONG KHAC HAN giua
 # chung video — nen thu lai nhieu hon va gian cach dai hon truoc khi bo cuoc.
 _EDGE_ATTEMPTS = 6
+# Giọng Chatterbox clone từ file mẫu đi kèm mã nguồn (core/voices/).
+BUNDLED_CHATTERBOX_REFS = {"@narrator": NARRATOR_VOICE_REF, "@audioview": AUDIOVIEW_VOICE_REF}
 
 
 class _RateLimiter:
@@ -489,8 +492,8 @@ class TTSEngine:
 
 	def _chatterbox_ref(self) -> bytes | None:
 		"""None = giọng có sẵn của Chatterbox, còn lại là file mẫu để clone."""
-		if self.voice_name == "@narrator":
-			return NARRATOR_VOICE_REF.read_bytes()
+		if self.voice_name in BUNDLED_CHATTERBOX_REFS:
+			return BUNDLED_CHATTERBOX_REFS[self.voice_name].read_bytes()
 		if self.voice_name != "@user":
 			return None
 		if self.ref_audio is None or not self.ref_audio.is_file():
