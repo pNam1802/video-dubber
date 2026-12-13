@@ -1,6 +1,7 @@
 """Kiểu hình "Người que": chuẩn hoá bảng phân cảnh, khung hình, video."""
 from __future__ import annotations
 
+import json
 import subprocess
 
 import pytest
@@ -144,3 +145,62 @@ def test_render_makes_video_with_audio(tmp_path):
                                      str(out)], capture_output=True, text=True, check=True).stdout)
     # giọng 3,2 giây nhưng hình giữ thêm khung cuối
     assert abs(duration - (timings[-1][1] + stickman.TAIL_SEC)) < 0.15
+
+
+# ── Đạo diễn (Gemini) ──────────────────────────────────────
+def test_director_request_lists_vocabulary_and_numbered_script():
+    from core.stickman import director
+
+    timings = _timings(3)
+    req = director.director_request(["Một.", "Hai.", "Ba."], timings, 2)
+    for word in ("thought", "versus", "head_scratch", "rain_cloud", "spotlight", "[1]", "[3]", "About 2 scenes"):
+        assert word in req
+    assert "Never invent statistics" in req
+
+
+def test_parse_director_counts_sentences_from_zero():
+    from core.stickman import director
+
+    raw = json.dumps({"scenes": [{"start": 1, "layout": "solo"}, {"start": "3", "react": {"at": 4, "face": "grin"}},
+                                 "junk", {"start": "x"}]})
+    board = director.parse_director(raw)
+    assert [s["start"] for s in board] == [0, 2, None]
+    assert board[1]["react"]["at"] == 3
+
+
+def test_direct_returns_none_when_gemini_fails(monkeypatch):
+    from core import script_images
+    from core.stickman import director
+
+    def boom(req):
+        raise RuntimeError("chưa có GEMINI_API_KEY")
+
+    monkeypatch.setattr(script_images, "ask_gemini_json", boom)
+    assert director.direct(["Một."], [(0.0, 1.0)]) is None
+    monkeypatch.setattr(script_images, "ask_gemini_json", lambda req: '{"scenes": []}')
+    assert director.direct(["Một."], [(0.0, 1.0)]) is None
+
+
+def test_render_uses_director_board(monkeypatch, tmp_path):
+    from core import script_images
+
+    seen = {}
+
+    def fake_make_video(timeline, audio, output, progress):
+        seen["layouts"] = [s["layout"] for s in timeline.board]
+        output.write_bytes(b"mp4")
+
+    monkeypatch.setattr(script_images, "ask_gemini_json", lambda req: json.dumps({"scenes": [
+        {"start": 1, "layout": "title", "headline": "Hiệu ứng"},
+        {"start": 3, "layout": "thought", "bubble": "Ai nhìn?"}]}))
+    monkeypatch.setattr(scenes, "make_video", fake_make_video)
+    result = stickman.render(["Một.", "Hai.", "Ba.", "Bốn."], _timings(4), tmp_path / "a.wav", tmp_path / "o.mp4",
+                             tmp_path / "w")
+    assert seen["layouts"] == ["title", "thought"]
+    assert set(result) == {"storyboard", "stickman"}
+
+
+def test_stickman_is_an_image_mode():
+    from core import script_images
+
+    assert "stickman" in script_images.MODES

@@ -14,6 +14,8 @@ Ba chế độ:
              chỉ tốn CPU: core/stock_footage.py.
   "explainer" — video giải thích kiểu 3Blue1Brown vẽ bằng Manim (chỉ admin),
              chỉ tốn CPU: core/explainer.py.
+  "stickman" — người que vẽ tay kiểu B1 (stickman-video-director), Gemini chia
+             cảnh, dựng bằng code, chỉ tốn CPU: core/stickman/.
 
 Trừ "recap", mọi ảnh cùng một nét vẽ manga đen trắng (MANGA_STYLE) cố định trong code; Gemini
 chỉ chọn cỡ cảnh/góc máy cho từng ảnh để chúng đa dạng như các khung truyện.
@@ -37,7 +39,7 @@ from typing import List, Optional, Tuple
 
 from utils.proc import run_command
 
-MODES = ("none", "few", "scenes", "manga", "recap", "stock", "explainer")
+MODES = ("none", "few", "scenes", "manga", "recap", "stock", "explainer", "stickman")
 # Kiểu nhân vật của chế độ "recap" (xem core/recap.style_cast). Ảnh mẫu từng
 # kiểu ở static/recap_styles/<kiểu>.jpg cho nút "Xem mẫu" trên form.
 # Kiểu đầu tiên là mặc định (khách chọn "sunflower" ngày 06/11/2026).
@@ -320,6 +322,10 @@ def illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: 
 
         return explainer.render(sentences, timings, audio, output, work_dir, progress, approved=explainer_board,
                                 quality=explainer_quality, music=background_music)
+    if mode == "stickman":
+        from core import stickman
+
+        return stickman.render(sentences, timings, audio, output, work_dir, progress)
     if mode == "stock":
         from core import stock_footage
 

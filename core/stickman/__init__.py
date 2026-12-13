@@ -8,6 +8,7 @@ tư thế, biểu cảm, đạo cụ, chữ viết tay và phụ đề theo cụ
     figure.py  người que có khớp + POSES / FACES
     props.py   đạo cụ, bong bóng, biểu đồ
     scenes.py  bảng phân cảnh -> khung hình -> video
+    director.py Gemini chia cảnh, chọn bố cục / tư thế / đạo cụ
 """
 from __future__ import annotations
 
@@ -19,12 +20,18 @@ TAIL_SEC = 1.2  # giữ khung cuối sau câu cuối
 
 
 def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path, output: Path, work_dir: Path,
-           progress=lambda percent, message: None, board: Optional[list] = None) -> dict:
+           progress=lambda percent, message: None, board: Optional[list] = None, direct: bool = True) -> dict:
     """Toàn bộ kiểu "Người que". board: các cảnh đã có (câu đếm từ 0); None thì
-    dùng cảnh dự phòng. Trả về thời gian từng bước (giây)."""
+    nhờ Gemini dựng (direct=True), Gemini lỗi thì dùng cảnh dự phòng.
+    Trả về thời gian từng bước (giây)."""
     from core.stickman.scenes import Timeline, fallback_board, make_video, normalize_board
 
     t0 = time.time()
+    if board is None and direct:
+        from core.stickman.director import direct as ask_director
+
+        board = ask_director(sentences, timings)
+    t1 = time.time()
     scenes = normalize_board(board, timings) if board else []
     if not scenes:
         scenes = fallback_board(timings)
@@ -34,4 +41,4 @@ def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path
     make_video(timeline, audio, output,
                lambda done, total: progress(85 + int(13 * done / max(1, total)), "Đang vẽ người que..."))
     # Không trả khoá "images": khoá đó tính theo giá GPU, ở đây chỉ CPU.
-    return {"stickman": round(time.time() - t0, 2)}
+    return {"storyboard": round(t1 - t0, 2), "stickman": round(time.time() - t1, 2)}

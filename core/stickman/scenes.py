@@ -263,15 +263,15 @@ def layout_thought(ctx, stage):
 def layout_duo(ctx, stage):
     headline(ctx, stage, max_w=W - 160)
     a, b = stage.scene["figures"][:2]
-    stage_a = hero(ctx, stage, 370, 425, 1.75, 1, fig=a, seed=31)
-    stage_b = hero(ctx, stage, 910, 425, 1.75, -1, fig=b, seed=32)
-    for i, (text, info, side) in enumerate(zip(stage.scene["says"], (stage_a, stage_b), (1, -1))):
+    infos = (hero(ctx, stage, 360, 440, 1.6, 1, fig=a, seed=31), hero(ctx, stage, 920, 440, 1.6, -1, fig=b, seed=32))
+    for i, (text, info, side) in enumerate(zip(stage.scene["says"], infos, (1, -1))):
         k = ramp(stage.lt, stage.mark(i, 0.4 + i * stage.dur / 2), 0.3)
         if text and k > 0:
             hx, hy = info["head"]
-            bx = hx + side * 150
-            P.speech(ctx, bx, hy - 120, 270, 92, (hx + side * 30, hy - 40), k, seed=40 + i)
-            draw_block(ctx, text, bx, hy - 150, 240, 40, 24, anchor="center", alpha=k)
+            bx, by = hx + side * 120, hy - 105
+            P.speech(ctx, bx, by, 260, 88, (hx + side * 22, hy - 38), k, seed=40 + i)
+            size, lines = fit_lines(text, 228, 36, 22, max_lines=2)
+            draw_block(ctx, text, bx, by - len(lines) * size * 1.05 / 2, 228, 36, 22, anchor="center", alpha=k)
 
 
 CROWD_X = (300, 640, 980)

@@ -29,7 +29,7 @@ POSES: dict[str, dict] = {
     "point": dict(f=0.5, rua=100, rfa=-5, tilt=4),
     "present": dict(f=0.4, rua=62, rfa=38, lua=-20, lfa=-15),
     "shrug": dict(f=0.2, lua=-55, lfa=-95, rua=55, rfa=95, tilt=8),
-    "cheer": dict(f=0.1, lua=-150, lfa=-15, rua=150, rfa=15),
+    "cheer": dict(f=0.1, lua=-132, lfa=-22, rua=132, rfa=22),
     "shock": dict(f=0.1, lua=-58, lfa=-40, rua=58, rfa=40),
     "think": dict(f=0.4, rua=80, rfa=135, tilt=8, lua=-18, lfa=-30),
     "head_scratch": dict(f=0.3, rua=152, rfa=42, tilt=-10),
