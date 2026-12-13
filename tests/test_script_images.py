@@ -261,6 +261,7 @@ def test_script_page_offers_recap_or_stock(as_user, monkeypatch):
     assert 'name="script_images" value="recap" checked' in html
     assert 'name="script_images" value="stock"' in html
     assert 'name="script_images" value="none"' in html
+    assert 'name="script_images" value="stickman"' in html
     for style in script_images.RECAP_CHARACTER_STYLES:
         assert f'name="recap_style" value="{style}"' in html
     for pacing in script_images.RECAP_PACINGS:
@@ -271,3 +272,18 @@ def test_script_page_offers_recap_or_stock(as_user, monkeypatch):
     assert 'name="script_images" value="recap" checked' in html
     assert 'name="script_images" value="none"' in html
     assert 'name="script_images" value="stock"' not in html
+
+
+def test_script_job_accepts_stickman_mode(as_user, monkeypatch):
+    response, captured = _post_script(as_user, monkeypatch, script_images="stickman")
+    assert response.status_code == 202 and captured["config"].script_images == "stickman"
+
+
+def test_illustrate_dispatches_stickman(monkeypatch, tmp_path):
+    from core import stickman
+
+    seen = {}
+    monkeypatch.setattr(stickman, "render", lambda *a, **k: seen.update(args=a) or {"stickman": 1.0})
+    out = script_images.illustrate(["Một."], [(0.0, 1.0)], tmp_path / "a.mp3", tmp_path / "o.mp4", tmp_path,
+                                   "stickman")
+    assert out == {"stickman": 1.0} and seen["args"][0] == ["Một."]

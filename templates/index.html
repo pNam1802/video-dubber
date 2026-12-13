@@ -48,7 +48,7 @@
   </h2>
   <p class="mt-2 font-body-lg text-body-lg text-on-surface-variant">
     {% if mode == 'script' %}
-    Dán kịch bản, chọn giọng đọc — nhận video kiểu Manhwa recap, hoặc chỉ file âm thanh, kèm phụ đề.
+    Dán kịch bản, chọn giọng đọc — nhận video kiểu Manhwa recap, người que, hoặc chỉ file âm thanh, kèm phụ đề.
     {% else %}
     Tải video lên, chọn ngôn ngữ và giọng đọc — Nora lo phần dịch, lồng tiếng và phụ đề.
     {% endif %}
@@ -72,11 +72,12 @@
       <span id="scriptCount">0</span> / {{ "{:,}".format(script_max_chars).replace(",", ".") }} ký tự
       <span id="scriptLength"></span>
     </p>
-    {# Kiểu hình: Manhwa recap (AI vẽ, GPU), Video stock (clip Pixabay, chỉ CPU — cần
+    {# Kiểu hình: Manhwa recap (AI vẽ, GPU), Người que (vẽ bằng code, chỉ CPU), Video stock (clip Pixabay, chỉ CPU — cần
        PIXABAY_API_KEY), Chỉ âm thanh (mp3 + SRT, không hình) và Video giải thích
        (Manim, chỉ CPU — đang thử, chỉ admin thấy).
        Chỉ có một lựa chọn thì ẩn cả khối, gửi kèm recap. #}
     {% set image_modes = [('recap', 'Ảnh Manhwa do AI vẽ (mặc định)', 'Ảnh webtoon màu vẽ theo nội dung — hợp truyện, có nhân vật')] %}
+    {% set image_modes = image_modes + [('stickman', 'Người que', 'Người que vẽ tay trên nền giấy trắng, có tiêu đề viết tay và phụ đề — hợp tâm lý học, kỹ năng sống, giải thích ý tưởng. Dựng bằng CPU nên nhanh')] %}
     {% if stock_enabled %}{% set image_modes = image_modes + [('stock', 'Video stock', 'Ghép clip quay sẵn hợp với từng đoạn — hợp nội dung kiến thức, kỹ năng, động lực')] %}{% endif %}
     {% set image_modes = image_modes + [('none', 'Chỉ âm thanh', 'Không có hình — chỉ nhận file mp3 giọng đọc kèm phụ đề SRT, xong nhanh và không tốn GPU vẽ ảnh')] %}
     {% if current_user.is_admin %}{% set image_modes = image_modes + [('explainer', 'Video giải thích (admin)', 'Hoạt hình kiểu 3Blue1Brown vẽ bằng Manim: sơ đồ, gạch đầu dòng, không gian vector — hợp giải thích kỹ thuật')] %}{% endif %}
