@@ -204,3 +204,98 @@ def test_stickman_is_an_image_mode():
     from core import script_images
 
     assert "stickman" in script_images.MODES
+
+
+# ── Âm thanh ───────────────────────────────────────────────
+def _all_layout_timeline():
+    timings = _timings(16)
+    board = scenes.normalize_board(json.loads(json.dumps(ALL_LAYOUTS)), timings)
+    return scenes.Timeline(board, [f"Câu {i}." for i in range(16)], timings, timings[-1][1] + 1), timings
+
+
+def test_every_sound_name_has_a_file_and_credits():
+    from core.stickman import sound
+
+    names = set(sound.GAINS)
+    used = set(scenes.PROP_SOUNDS.values()) | set(scenes.POSE_SOUNDS.values()) | set(scenes.FACE_SOUNDS.values())
+    assert used <= names and set(scenes.PROP_SOUNDS) <= set(props.PROPS)
+    for name in names:
+        assert (sound.SOUNDS_DIR / f"{name}.ogg").is_file(), name
+    assert sound.MUSIC.is_file()
+    credits = (sound.SOUNDS_DIR / "CREDITS.md").read_text(encoding="utf-8")
+    assert "Easy Lemon" in credits and "CC0" in credits
+
+
+def test_cues_follow_what_appears_on_screen():
+    timeline, timings = _all_layout_timeline()
+    cues = timeline.cues()
+    times = [t for t, _ in cues]
+    assert times == sorted(times)
+    assert all(b - a >= scenes.CUE_GAP for a, b in zip(times, times[1:]))
+    from core.stickman.sound import GAINS
+
+    assert {name for _, name in cues} <= set(GAINS)
+    # danh sách: mỗi gạch đầu dòng "tick" đúng lúc câu của nó bắt đầu
+    ticks = [t for t, name in cues if name.startswith("tick")]
+    assert len(ticks) == 3 and abs(ticks[1] - timings[13][0]) < 0.01
+    # duo: bong bóng thoại bật lúc câu đầu cảnh; phản ứng "cheer" ở câu 15 có "ding"
+    assert any(name == "pop" and abs(t - timings[4][0]) < 0.01 for t, name in cues)
+    assert any(name == "ding" and abs(t - (timings[15][0] + 0.3)) < 0.01 for t, name in cues)
+    # cảnh dự phòng không chữ, không đạo cụ: gần như im, không có tiếng rải đều
+    quiet = scenes.Timeline(scenes.fallback_board(timings), [""] * 16, timings, timings[-1][1] + 1)
+    assert len(quiet.cues()) <= 2
+
+
+def _voice(tmp_path, seconds=6.0):
+    # 0–2 s nói, 2–4 s im, 4–6 s nói
+    audio = tmp_path / "voice.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"sine=frequency=220:duration={seconds}", "-af",
+                    "volume='if(between(t,2,4),0,0.3)':eval=frame", str(audio)], check=True)
+    return audio
+
+
+def test_mix_keeps_voice_and_ducks_music(tmp_path):
+    import numpy as np
+
+    from core.stickman import sound
+
+    out = tmp_path / "mix.wav"
+    info = sound.mix(_voice(tmp_path), [(1.0, "pop"), (2.5, "thump")], 7.0, out, mode="full")
+    assert info == {"sfx": 2, "music": True}
+    mixed, voice = sound.decode(out), sound.decode(tmp_path / "voice.wav")
+    assert abs(len(mixed) / sound.SR - 7.0) < 0.01 and np.abs(mixed).max() <= 0.98
+    rest = mixed[:len(voice)] - voice[:len(mixed)]
+    rms = lambda a, b: float(np.sqrt(np.mean(rest[int(a * sound.SR):int(b * sound.SR)] ** 2)))  # noqa: E731
+    # nhạc dưới giọng nhỏ hơn hẳn nhạc lúc im, và cả hai nằm dưới giọng
+    assert rms(0.5, 0.95) < 0.6 * rms(3.2, 3.9) < 0.6 * 0.3
+
+
+def test_mix_sfx_only_has_no_music(tmp_path):
+    import numpy as np
+
+    from core.stickman import sound
+
+    out = tmp_path / "mix.wav"
+    assert sound.mix(_voice(tmp_path), [(2.5, "pop")], 6.0, out, mode="sfx") == {"sfx": 1, "music": False}
+    mixed, top = sound.decode(out), float(np.abs(sound.decode(tmp_path / "voice.wav")).max())
+    assert np.abs(mixed[int(3.3 * sound.SR):int(3.9 * sound.SR)]).max() < 1e-3   # im, không nhạc
+    pop = np.abs(mixed[int(2.3 * sound.SR):int(2.7 * sound.SR)]).max()            # có tiếng "pop", dưới giọng
+    assert 0.15 * top < pop < top
+
+
+def test_render_keeps_voice_when_mixing_fails(monkeypatch, tmp_path):
+    from core.stickman import sound
+
+    seen = {}
+    monkeypatch.setattr(sound, "mix", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("hỏng")))
+    monkeypatch.setattr(scenes, "make_video", lambda tl, audio, out, progress: seen.update(audio=audio))
+    audio = tmp_path / "a.wav"
+    stickman.render(["Một."], [(0.0, 1.0)], audio, tmp_path / "o.mp4", tmp_path / "w", board=None, direct=False)
+    assert seen["audio"] == audio
+    monkeypatch.setattr(sound, "mix", lambda *a, **k: seen.update(mode=k["mode"]))
+    stickman.render(["Một."], [(0.0, 1.0)], audio, tmp_path / "o.mp4", tmp_path / "w", direct=False, sound="sfx")
+    assert seen["mode"] == "sfx" and seen["audio"] == tmp_path / "w" / "stickman_mix.wav"
+    seen.clear()
+    stickman.render(["Một."], [(0.0, 1.0)], audio, tmp_path / "o.mp4", tmp_path / "w", direct=False, sound="none")
+    assert "mode" not in seen and seen["audio"] == audio

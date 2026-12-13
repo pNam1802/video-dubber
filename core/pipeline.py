@@ -74,6 +74,8 @@ class DubbingConfig:
     recap_style: str = "sunflower"
     # Nhịp đổi ảnh của "recap": "steady" ~6 giây/ảnh, "beat" theo từng câu có hình mới.
     recap_pacing: str = "steady"
+    #: Âm thanh kiểu Người que: "full" hiệu ứng + nhạc, "sfx" chỉ hiệu ứng, "none".
+    stickman_sound: str = "full"
     # Chế độ "explainer": bảng phân cảnh đã duyệt ở Xưởng kịch bản ([{"start": câu, "layout", ...}]).
     # None = để Gemini tự phân cảnh lúc render.
     explainer_board: Optional[list] = None
@@ -505,6 +507,7 @@ class DubbingPipeline:
                 recap_style=self.config.recap_style, recap_pacing=self.config.recap_pacing,
                 explainer_board=self.config.explainer_board,
                 explainer_quality=self.config.explainer_quality, background_music=self.config.background_music,
+                stickman_sound=self.config.stickman_sound,
             ))
         except Exception as exc:
             video.unlink(missing_ok=True)
