@@ -39,7 +39,7 @@ from config.settings import (
 )
 from core.pipeline import DubbingConfig
 from core.script_images import MODES as SCRIPT_IMAGE_MODES
-from core.script_images import RECAP_CHARACTER_STYLES
+from core.script_images import RECAP_CHARACTER_STYLES, RECAP_PACINGS
 from core.script_reader import split_script
 from core.transcriber import Segment
 from core.translator import get_translator
@@ -277,6 +277,7 @@ def create_script_job():
     if script_images == "stock" and not PIXABAY_API_KEY:
         return jsonify({"error": "Kiểu Video stock chưa được bật trên máy chủ (thiếu PIXABAY_API_KEY)."}), 400
     recap_style = _pick("recap_style", set(RECAP_CHARACTER_STYLES), RECAP_CHARACTER_STYLES[0])
+    recap_pacing = _pick("recap_pacing", set(RECAP_PACINGS), RECAP_PACINGS[0])
     tts_engine = _pick("tts_engine", ALLOWED_TTS_ENGINES, "edge-tts")
     tts_voice = _pick("tts_voice", set(TTS_VOICES[tts_engine]), "female")
     if not tts_engine_supports(tts_engine, language):
@@ -326,7 +327,7 @@ def create_script_job():
 
     config = DubbingConfig(tts_engine=tts_engine, tts_voice=tts_voice, tts_ref_audio=ref_audio,
                            target_language=language, subtitle_mode="target", script_images=script_images,
-                           recap_style=recap_style, explainer_board=explainer_board,
+                           recap_style=recap_style, recap_pacing=recap_pacing, explainer_board=explainer_board,
                            recorded_paragraphs=recorded, explainer_quality=explainer_quality,
                            background_music=background_music)
     start_script_job(current_app._get_current_object(), job.id, config)

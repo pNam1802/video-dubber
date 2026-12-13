@@ -25,6 +25,12 @@ from utils.proc import run_command
 
 RECAP_SEC = 6.0
 MIN_SHOT_SEC = 3.0
+# Nhịp đổi ảnh (issue #83): "steady" ~RECAP_SEC giây một ảnh; "beat" đổi ảnh
+# đúng câu có hình mới (gần như mỗi câu một ảnh), các câu cùng một khoảnh khắc
+# (hai người nói qua lại, vài câu tả một cảnh) dùng chung ảnh. Giữ ảnh ít nhất
+# BEAT_MIN_SHOT_SEC giây cho kịp nhìn; vẽ nhiều ảnh hơn nên tốn GPU hơn.
+PACINGS = ("steady", "beat")
+BEAT_MIN_SHOT_SEC = 1.5
 # 20.000 ký tự kịch bản ~ 20 phút đọc. Mỗi ảnh ~2,6 giây GPU L40S ở khổ
 # DRAW_SIZE, 150 ảnh ~7 phút — dưới timeout 30 phút của ImageGenerator.
 MAX_SHOTS = 150
@@ -98,7 +104,21 @@ SHOTS = ("wide establishing shot", "full body shot", "medium shot", "close-up", 
 
 
 # ── Storyboard ───────────────────────────────────────────────
-def recap_request(sentences: List[str], timings: List[Tuple[float, float]], count: int) -> str:
+def _shots_rule(count: int, pacing: str) -> str:
+    if pacing == "beat":
+        return (f"- shots: one shot per visual beat, at most {count}. Start a new shot at every sentence that shows "
+                "something new: a new action, a reaction, another speaker, another place, a time jump. Sentences "
+                "that stay on the same moment share one shot: a back-and-forth conversation in one place, or "
+                "several sentences describing the same scene. Most sentences start a new shot. "
+                "\"start\" is the sentence number where the shot begins; the first shot starts at sentence 1 and "
+                "starts increase.\n")
+    return (f"- shots: about {count} shots, one every 4 to 8 seconds of narration, following the story beat by "
+            "beat. \"start\" is the sentence number where the shot begins; the first shot starts at sentence 1 and "
+            "starts increase.\n")
+
+
+def recap_request(sentences: List[str], timings: List[Tuple[float, float]], count: int,
+                  pacing: str = "steady") -> str:
     return (
         "You are the editor of a manhwa recap video: a narrator retells a Korean webtoon while full color webtoon "
         "panels change every few seconds.\n"
@@ -113,9 +133,7 @@ def recap_request(sentences: List[str], timings: List[Tuple[float, float]], coun
         "word in every image.\n"
         f"- locations: at most {MAX_LOCATIONS} places, each with an id and a fixed English description with "
         "lighting and colors, reused in every image set there.\n"
-        f"- shots: about {count} shots, one every 4 to 8 seconds of narration, following the story beat by "
-        "beat. \"start\" is the sentence number where the shot begins; the first shot starts at sentence 1 and "
-        "starts increase.\n"
+        f"{_shots_rule(count, pacing)}"
         f"- shot: one of {', '.join(SHOTS)}. Vary it like a webtoon: close-ups for emotions and reactions, wide "
         "shots when the place changes, dynamic action shots for fights.\n"
         "- characters: ids of the 0 to 2 characters visible. Never more than two people, never unnamed crowds. "
@@ -186,7 +204,9 @@ def parse_recap(raw: str, sentence_count: int,
     return board
 
 
-def shot_count(timings: List[Tuple[float, float]]) -> int:
+def shot_count(timings: List[Tuple[float, float]], pacing: str = "steady") -> int:
+    if pacing == "beat":
+        return min(MAX_SHOTS, len(timings))
     return min(MAX_SHOTS, max(1, round(timings[-1][1] / RECAP_SEC)))
 
 
@@ -199,18 +219,19 @@ def fallback_board(sentences: List[str], timings: List[Tuple[float, float]]) -> 
 
 
 def plan(sentences: List[str], timings: List[Tuple[float, float]],
-         style: str = DEFAULT_CHARACTER_STYLE) -> Tuple[List[str], List[Slide]]:
+         style: str = DEFAULT_CHARACTER_STYLE, pacing: str = "steady") -> Tuple[List[str], List[Slide]]:
     """(prompt cho từng ảnh, lịch chiếu). Gemini lỗi thì vẽ thẳng từ lời đọc."""
     try:
-        board = parse_recap(ask_gemini_json(recap_request(sentences, timings, shot_count(timings))),
-                            len(sentences), style)
+        request = recap_request(sentences, timings, shot_count(timings, pacing), pacing)
+        board = parse_recap(ask_gemini_json(request), len(sentences), style)
         if not board:
             raise RuntimeError("storyboard rỗng")
     except Exception as exc:
         print(f"[Ảnh minh hoạ] Không dựng được storyboard recap ({exc}), vẽ thẳng từ lời đọc.")
         board = fallback_board(sentences, timings)
     starts = [start for start, _ in board]
-    kept = tidy_starts(starts, timings, min_sec=MIN_SHOT_SEC, max_count=MAX_SHOTS)
+    min_sec = BEAT_MIN_SHOT_SEC if pacing == "beat" else MIN_SHOT_SEC
+    kept = tidy_starts(starts, timings, min_sec=min_sec, max_count=MAX_SHOTS)
     total = timings[-1][1]
     bounds = [0.0] + [timings[starts[k]][0] for k in kept[1:]] + [total]
     return [board[k][1] for k in kept], [(i, bounds[i], bounds[i + 1]) for i in range(len(kept))]
@@ -315,14 +336,15 @@ def make_video(frames_png: List[Path], slides: List[Slide], audio: Path, output:
 
 
 def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path, output: Path, work_dir: Path,
-           progress=lambda percent, message: None, style: str = DEFAULT_CHARACTER_STYLE) -> dict:
+           progress=lambda percent, message: None, style: str = DEFAULT_CHARACTER_STYLE,
+           pacing: str = "steady") -> dict:
     """Toàn bộ chế độ recap. Trả về thời gian từng bước (giây)."""
     import time
 
     from core import image_client
 
     t0 = time.time()
-    prompts, slides = plan(sentences, timings, style)
+    prompts, slides = plan(sentences, timings, style, pacing)
     t1 = time.time()
 
     progress(80, f"Đang vẽ {len(prompts)} ảnh manhwa...")

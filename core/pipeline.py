@@ -72,6 +72,8 @@ class DubbingConfig:
     script_images: str = "none"
     # Kiểu nhân vật của chế độ "recap", xem core/script_images.RECAP_CHARACTER_STYLES.
     recap_style: str = "sunflower"
+    # Nhịp đổi ảnh của "recap": "steady" ~6 giây/ảnh, "beat" theo từng câu có hình mới.
+    recap_pacing: str = "steady"
     # Chế độ "explainer": bảng phân cảnh đã duyệt ở Xưởng kịch bản ([{"start": câu, "layout", ...}]).
     # None = để Gemini tự phân cảnh lúc render.
     explainer_board: Optional[list] = None
@@ -500,7 +502,8 @@ class DubbingPipeline:
             result.timings.update(illustrate(
                 [(seg.translated or seg.text) for seg, _ in synthesized], timings, audio, video,
                 work_dir / "images", self.config.script_images, progress,
-                recap_style=self.config.recap_style, explainer_board=self.config.explainer_board,
+                recap_style=self.config.recap_style, recap_pacing=self.config.recap_pacing,
+                explainer_board=self.config.explainer_board,
                 explainer_quality=self.config.explainer_quality, background_music=self.config.background_music,
             ))
         except Exception as exc:

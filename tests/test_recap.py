@@ -141,3 +141,33 @@ def test_grade_is_deterministic_and_warms_washed_out_colors():
     assert graded.tobytes() != recap.grade(pastel, seed=4).tobytes()  # hạt sáng đổi theo seed
     r, g, b = graded.getpixel((1, 1))
     assert r - b > 180 - 150  # màu đậm hơn
+
+
+def test_beat_pacing_asks_for_a_shot_per_visual_beat():
+    timings = _timings(40)
+    steady = recap.recap_request(["S."] * 40, timings, recap.shot_count(timings))
+    beat = recap.recap_request(["S."] * 40, timings, recap.shot_count(timings, "beat"), "beat")
+    assert "every 4 to 8 seconds" in steady and "every 4 to 8 seconds" not in beat
+    assert "Most sentences start a new shot" in beat and "at most 40" in beat
+
+
+def test_beat_pacing_keeps_short_shots_down_to_min(monkeypatch):
+    timings = _timings(20)  # 3 giây một câu
+    monkeypatch.setattr(recap, "ask_gemini_json",
+                        lambda req: _board([{"start": i, "action": f"beat {i}"} for i in range(1, 21)]))
+    prompts, slides = recap.plan([f"S{i}." for i in range(20)], timings, pacing="beat")
+    assert len(prompts) == len(slides) == 20
+    # mỗi ảnh đổi đúng lúc câu của nó bắt đầu
+    assert [start for _, start, _ in slides[1:]] == [t[0] for t in timings[1:]]
+    assert slides[-1][2] == timings[-1][1]
+    # nhịp đều tay thì cùng storyboard đó bị gộp về >= 3 giây/ảnh
+    prompts, _ = recap.plan([f"S{i}." for i in range(20)], timings)
+    assert len(prompts) == 20  # câu dài đúng 3 giây nên vẫn giữ
+    short = _timings(20, sentence_sec=0.8, pause=0.2)  # 1 giây một câu
+    assert len(recap.plan([f"S{i}." for i in range(20)], short, pacing="beat")[0]) < 20
+    assert len(recap.plan([f"S{i}." for i in range(20)], short, pacing="beat")[0]) > \
+        len(recap.plan([f"S{i}." for i in range(20)], short)[0])
+
+
+def test_recap_pacings_match_core():
+    assert script_images.RECAP_PACINGS == recap.PACINGS

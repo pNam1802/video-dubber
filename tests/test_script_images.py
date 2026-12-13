@@ -218,6 +218,13 @@ def test_script_job_passes_recap_character_style(as_user, monkeypatch):
     assert captured["config"].recap_style == "sunflower"
 
 
+def test_script_job_passes_recap_pacing(as_user, monkeypatch):
+    _, captured = _post_script(as_user, monkeypatch, script_images="recap", recap_pacing="beat")
+    assert captured["config"].recap_pacing == "beat"
+    _, captured = _post_script(as_user, monkeypatch, script_images="recap", recap_pacing="fast")
+    assert captured["config"].recap_pacing == "steady"
+
+
 def test_illustrated_script_job_shows_video(app, as_user, monkeypatch, tmp_path):
     from app.jobs import run_script_job
     from core.pipeline import DubbingResult
@@ -256,6 +263,8 @@ def test_script_page_offers_recap_or_stock(as_user, monkeypatch):
     assert 'name="script_images" value="none"' in html
     for style in script_images.RECAP_CHARACTER_STYLES:
         assert f'name="recap_style" value="{style}"' in html
+    for pacing in script_images.RECAP_PACINGS:
+        assert f'name="recap_pacing" value="{pacing}"' in html
 
     monkeypatch.setattr(main, "PIXABAY_API_KEY", "")
     html = as_user.get("/doc-kich-ban").get_data(as_text=True)
