@@ -1,0 +1,37 @@
+"""
+core/stickman
+Kiểu hình "Người que" của Đọc kịch bản: người que vẽ tay kiểu B1 Minimal Line
+Art (kaomei/stickman-video-director, MIT), dựng bằng code và chỉ dùng CPU, có
+tư thế, biểu cảm, đạo cụ, chữ viết tay và phụ đề theo cụm.
+
+    draw.py    nét bút run tay ổn định, nền giấy, chữ
+    figure.py  người que có khớp + POSES / FACES
+    props.py   đạo cụ, bong bóng, biểu đồ
+    scenes.py  bảng phân cảnh -> khung hình -> video
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+TAIL_SEC = 1.2  # giữ khung cuối sau câu cuối
+
+
+def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path, output: Path, work_dir: Path,
+           progress=lambda percent, message: None, board: Optional[list] = None) -> dict:
+    """Toàn bộ kiểu "Người que". board: các cảnh đã có (câu đếm từ 0); None thì
+    dùng cảnh dự phòng. Trả về thời gian từng bước (giây)."""
+    from core.stickman.scenes import Timeline, fallback_board, make_video, normalize_board
+
+    t0 = time.time()
+    scenes = normalize_board(board, timings) if board else []
+    if not scenes:
+        scenes = fallback_board(timings)
+    timeline = Timeline(scenes, sentences, timings, timings[-1][1] + TAIL_SEC)
+    progress(85, f"Đang vẽ {len(scenes)} cảnh người que...")
+    work_dir.mkdir(parents=True, exist_ok=True)
+    make_video(timeline, audio, output,
+               lambda done, total: progress(85 + int(13 * done / max(1, total)), "Đang vẽ người que..."))
+    # Không trả khoá "images": khoá đó tính theo giá GPU, ở đây chỉ CPU.
+    return {"stickman": round(time.time() - t0, 2)}

@@ -60,6 +60,7 @@ image = (
     # Manim cho "Video giai thich" (core/explainer.py, Composer chay). Lop RIENG
     # sau requirements.txt de them/doi no khong build lai lop torch phia tren.
     # manimpango/pycairo khong co wheel Linux nen can trinh bien dich + Cairo/Pango.
+    # pycairo (di kem manim) con dung cho kieu "Nguoi que" (core/stickman).
     .apt_install("build-essential", "pkg-config", "libcairo2-dev", "libpango1.0-dev")
     .pip_install("manim==0.22.1")
     # add_local_* phai la lop CUOI CUNG — Modal cam moi build step sau no.
