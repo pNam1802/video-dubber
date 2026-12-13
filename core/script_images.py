@@ -42,6 +42,8 @@ MODES = ("none", "few", "scenes", "manga", "recap", "stock", "explainer")
 # kiểu ở static/recap_styles/<kiểu>.jpg cho nút "Xem mẫu" trên form.
 # Kiểu đầu tiên là mặc định (khách chọn "sunflower" ngày 06/11/2026).
 RECAP_CHARACTER_STYLES = ("sunflower", "dreamy")
+# Nhịp đổi ảnh của "recap", xem core/recap.PACINGS. Đầu tiên là mặc định.
+RECAP_PACINGS = ("steady", "beat")
 SCENE_SEC = 12.0
 SLIDE_SEC = 8.0
 # Cảnh ngắn hơn thì gộp vào cảnh trước — ảnh lướt qua quá nhanh không ai kịp xem.
@@ -303,7 +305,8 @@ def make_slideshow(images: List[Path], slides: List[Slide], audio: Path, output:
 
 def illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: Path, output: Path,
                work_dir: Path, mode: str, progress=lambda percent, message: None,
-               recap_style: str = RECAP_CHARACTER_STYLES[0], explainer_board: list | None = None,
+               recap_style: str = RECAP_CHARACTER_STYLES[0], recap_pacing: str = RECAP_PACINGS[0],
+               explainer_board: list | None = None,
                explainer_quality: str = "720p", background_music: str | None = None) -> dict:
     """Toàn bộ bước ảnh minh hoạ. Trả về thời gian từng bước (giây)."""
     import time
@@ -324,7 +327,8 @@ def illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: 
     if mode == "recap":
         from core import recap
 
-        return recap.render(sentences, timings, audio, output, work_dir, progress, style=recap_style)
+        return recap.render(sentences, timings, audio, output, work_dir, progress, style=recap_style,
+                            pacing=recap_pacing)
     if mode == "manga":
         from core import manga
 
