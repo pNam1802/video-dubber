@@ -35,6 +35,8 @@ DEFAULTS: dict = {
     # phối cảnh + vị trí
     "horizon_y": 0.49, "camera_height_m": 1.5, "person_height_m": 1.58,
     "auto_scale": True, "char_height": 0.45,
+    # vị trí mặt trong hộp nhân vật (tỉ lệ); face_y < 0 = tự đoán theo vai
+    "face_x": -1.0, "face_y": -1.0, "face_size": 0.12,
     "char_x": 0.62, "feet_y": 0.93, "flip": False,
     # ánh sáng
     "exposure": 0.64, "ambient_tint": 0.75, "warmth": 0.0, "top_light": 0.30,
@@ -43,6 +45,8 @@ DEFAULTS: dict = {
     # chuyển động / không khí
     "breathing": 1.0, "sway": 1.0, "hair": 1.0, "blink": True,
     "rain": 0.4, "grain": 0.012, "camera_push": 0.035, "vignette": 0.25,
+    # chỉnh màu toàn khung (sau khi ghép, trước chữ)
+    "grade_saturation": 1.0, "grade_contrast": 1.0, "grade_tint": 0.0, "grade_brightness": 1.0,
     # chữ (giống video mẫu: "••", lời hiện dần, tên bài nhỏ)
     "label": "", "show_dots": True, "text_x": 0.08, "text_y": 0.56, "text_size": 0.05,
     "text_width": 0.36,
@@ -78,6 +82,8 @@ def prepare_character(src: str | Path, cache_dir: str | Path) -> Path:
         raise ValueError(f"Không đọc được ảnh nhân vật: {src.name}")
     if img.ndim == 3 and img.shape[2] == 4 and img[..., 3].min() < 250:
         bgr, alpha = img[..., :3], img[..., 3].astype(np.float32) / 255
+    elif (ai := _ai_alpha(img)) is not None:
+        bgr, alpha = img[..., :3], ai
     else:
         bgr = img[..., :3] if img.ndim == 3 else cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
         lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
@@ -102,6 +108,57 @@ def prepare_character(src: str | Path, cache_dir: str | Path) -> Path:
     rgba = np.dstack([bgr[y0:y1, x0:x1], (alpha[y0:y1, x0:x1] * 255).astype(np.uint8)])
     cv2.imwrite(str(out), rgba)
     return out
+
+
+def face_estimate(a: np.ndarray) -> tuple[float, float, float]:
+    """Đoán tâm mặt + chiều cao đầu từ bóng nhân vật: vai là chỗ bề ngang bóng bật rộng ra.
+    Trả (x, y) tỉ lệ theo hộp nhân vật và chiều cao đầu tỉ lệ theo chiều cao hộp."""
+    ch, cw = a.shape
+    width = (a > 0.5).sum(axis=1).astype(np.float32)
+    rows = np.where(width > 0)[0]
+    if not len(rows):
+        return 0.5, 0.1, 0.12
+    top = int(rows[0])
+    k = max(3, ch // 200)
+    width = np.convolve(width, np.ones(k) / k, mode="same")
+    ref = float(np.median(width[top + int(ch * 0.02): top + int(ch * 0.05) + 1]) or 1.0)
+    head_h = None
+    for y in range(top + int(ch * 0.05), min(ch, top + int(ch * 0.45))):
+        if width[y] > 2.0 * ref:
+            head_h = (y - top) * 0.92          # vai bắt đầu ngay dưới cằm
+            break
+    if head_h is None:
+        head_h = ch * 0.12
+    fy = top + head_h * 0.55
+    band = a[int(top + head_h * 0.35): int(top + head_h * 0.75)]
+    cols = np.where(band.max(axis=0) > 0.5)[0] if band.size else []
+    fx = (cols.min() + cols.max()) / 2 if len(cols) else cw / 2
+    return fx / cw, fy / ch, head_h / ch
+
+
+def _ai_alpha(img: np.ndarray) -> np.ndarray | None:
+    """Tách nền bằng rembg + mô hình isnet-anime (chạy CPU, tự tải ~170 MB lần đầu).
+    Không cài rembg thì trả None để dùng cách tách nền trắng. Chỉ giữ khối lớn nhất
+    (bỏ chữ, chữ ký, ngôi sao trang trí)."""
+    try:
+        from rembg import new_session, remove
+    except ImportError:
+        return None
+    global _REMBG
+    if _REMBG is None:
+        _REMBG = new_session("isnet-anime")
+    rgb = cv2.cvtColor(img[..., :3], cv2.COLOR_BGR2RGB)
+    out = np.array(remove(Image.fromarray(rgb), session=_REMBG))
+    a = out[..., 3].astype(np.float32) / 255
+    n, cc, st, _ = cv2.connectedComponentsWithStats((a > 0.5).astype(np.uint8), connectivity=8)
+    if n < 2:
+        return None
+    big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    keep = cv2.dilate((cc == big).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(np.float32)
+    return a * keep
+
+
+_REMBG = None
 
 
 # ───────────────────────────── lời bài hát ─────────────────────────────
@@ -244,21 +301,25 @@ class Renderer:
         self.char = np.dstack([np.clip(rgb, 0, 255), a * 255]).astype(np.float32)
 
         # ── vùng chuyển động: tóc (quanh đầu, ngoài mặt), mắt (chớp) ──
-        rows_head = a[: int(ch * 0.12)]
-        cols = np.where(rows_head.max(axis=0) > 0.5)[0]
-        fx = (cols.min() + cols.max()) / 2 if len(cols) else cw / 2
-        self.face = (fx, ch * 0.085)
+        fxr, fyr, fsz = face_estimate(a) if c["face_y"] < 0 else (c["face_x"], c["face_y"], c["face_size"])
+        if c["face_y"] >= 0 and c["flip"]:
+            fxr = 1 - fxr                                 # toạ độ mặt nhập theo ảnh gốc chưa lật
+        self.face = (fxr, fyr, fsz)                      # tỉ lệ theo hộp nhân vật, fsz theo chiều cao
+        fx, fy, hh = fxr * cw, fyr * ch, fsz * ch       # hh ~ chiều cao đầu
         yyg, xxg = np.mgrid[0:ch, 0:cw].astype(np.float32)
         self.gx, self.gy = xxg, yyg
-        dface = np.hypot((xxg - fx) / (ch * 0.045), (yyg - ch * 0.085) / (ch * 0.06))
-        hair = np.clip((dface - 1.0) / 0.6, 0, 1) * np.clip((ch * 0.23 - yyg) / (ch * 0.05), 0, 1)
-        hair *= np.clip((yyg - ch * 0.02) / (ch * 0.08), 0.15, 1)         # ngọn tóc lay nhiều hơn chân tóc
-        self.hair_mask = cv2.GaussianBlur(hair, (0, 0), max(1.0, ch * 0.01)).astype(np.float32)
+        dface = np.hypot((xxg - fx) / (hh * 0.36), (yyg - fy) / (hh * 0.48))
+        dist = np.hypot(xxg - fx, yyg - fy) / hh
+        hair = np.clip((dface - 1.0) / 0.5, 0, 1) * np.clip((2.4 - dist) / 0.8, 0, 1)
+        hair *= np.clip(0.3 + dist * 0.5, 0, 1)            # ngọn tóc lay nhiều hơn chân tóc
+        hair *= a > 0.05
+        self.hair_mask = cv2.GaussianBlur(hair.astype(np.float32), (0, 0), max(1.0, hh * 0.05)).astype(np.float32)
         self.foot_row = foot_row
+        self.head_h = hh
         # chớp mắt: dải ngang quanh mắt, kéo mi trên xuống bằng remap
-        ey = ch * 0.075
-        self.eye_mask = (np.exp(-((yyg - ey) / (ch * 0.012)) ** 2) *
-                         np.exp(-((xxg - fx) / (ch * 0.05)) ** 2)).astype(np.float32)
+        ey = fy - hh * 0.10
+        self.eye_mask = (np.exp(-((yyg - ey) / (hh * 0.05)) ** 2) *
+                         np.exp(-((xxg - fx) / (hh * 0.30)) ** 2)).astype(np.float32)
 
     # bóng đổ + phản chiếu trên mặt đường ướt
     def _ground_effects(self, c):
@@ -302,7 +363,7 @@ class Renderer:
             dst[ys:ye, xs:xe] = np.maximum(dst[ys:ye, xs:xe], m[ys - y0:ye - y0, xs - x0:xe - x0] * w)
 
     @staticmethod
-    def _over(dst, rgba, x0, y0):
+    def _over(dst, rgba, x0, y0):  # noqa: D401 — dán RGBA lên khung
         H, W = dst.shape[:2]
         h, w = rgba.shape[:2]
         ys, ye = max(0, y0), min(H, y0 + h); xs, xe = max(0, x0), min(W, x0 + w)
@@ -311,6 +372,20 @@ class Renderer:
         s = rgba[ys - y0:ye - y0, xs - x0:xe - x0]
         al = s[..., 3:4] / 255
         dst[ys:ye, xs:xe] = dst[ys:ye, xs:xe] * (1 - al) + s[..., :3] * al
+
+    def _grade(self, img):
+        c = self.c
+        if c["grade_saturation"] != 1.0:
+            lum = (img * np.array([0.299, 0.587, 0.114], np.float32)).sum(axis=2, keepdims=True)
+            img = lum + (img - lum) * c["grade_saturation"]
+        if c["grade_contrast"] != 1.0:
+            img = (img - 118.0) * c["grade_contrast"] + 118.0
+        if c["grade_tint"]:
+            k = c["grade_tint"] * 0.10                      # âm = lạnh (xanh), dương = ấm
+            img = img * np.array([1 + k, 1 + 0.15 * k, 1 - k], np.float32)
+        if c["grade_brightness"] != 1.0:
+            img = img * c["grade_brightness"]
+        return img
 
     # chữ
     def _text(self, c):
@@ -418,7 +493,7 @@ class Renderer:
             period = 4.3; u = (t % period) / period
             k = math.exp(-((u - 0.5) / 0.012) ** 2)               # chớp ~0,1 s mỗi 4,3 s
             if k > 0.02:
-                my = my - self.eye_mask * k * ch * 0.010
+                my = my - self.eye_mask * k * self.head_h * 0.05
         return cv2.remap(self.char, mx.astype(np.float32), my.astype(np.float32),
                          cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
@@ -438,6 +513,7 @@ class Renderer:
         if rain is not None:
             img = img + rain * np.array([200, 210, 225], np.float32)
         img = img * self.vig
+        img = self._grade(img)
         if c["grain"] > 0:
             g = self.grain[int(t * self.fps) % len(self.grain)]
             img = img + cv2.resize(g, (W, H), interpolation=cv2.INTER_LINEAR)[..., None] * (255 * c["grain"])
