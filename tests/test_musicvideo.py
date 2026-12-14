@@ -82,3 +82,24 @@ def test_upload_and_serve_assets_stay_inside_folder(as_admin):
     assert (mv.ASSETS / "loi_bai.json").exists()
     assert as_admin.get("/api/musicvideo/assets/loi_bai.json").status_code == 200
     assert as_admin.get("/api/musicvideo/assets/..%2Fprojects%2Fdefault.json").status_code == 404
+
+
+def test_face_estimate_finds_head_above_shoulders():
+    from core.musicvideo.engine import face_estimate
+
+    a = np.zeros((400, 200), np.float32)
+    cv2.circle(a, (100, 40), 30, 1.0, -1)            # đầu: đỉnh y=10, cằm y=70
+    a[70:400, 30:170] = 1.0                           # vai + thân rộng gấp ~2,3 lần đầu
+    fx, fy, hh = face_estimate(a)
+    assert fx == pytest.approx(0.5, abs=0.05)
+    assert 10 / 400 < fy < 70 / 400
+    assert hh * 400 == pytest.approx(55, abs=12)
+
+
+def test_grade_desaturates(tmp_path):
+    ch, bg = tmp_path / "c.png", tmp_path / "b.png"
+    _figure_png(ch, with_star=False); _bg_png(bg)
+    cfg = {"background": str(bg), "character": str(ch), "width": 400, "height": 300, "rain": 0, "grain": 0,
+           "vignette": 0, "grade_saturation": 0.0}
+    f = Renderer(cfg, tmp_path / "cache").frame(1.0).astype(int)
+    assert np.abs(f[10, 10, 0] - f[10, 10, 2]) <= 2         # nền nâu thành xám
