@@ -52,6 +52,8 @@ DEFAULTS: dict = {
     "hair_swing": 0.0,
     # nhân vật phát sáng nhẹ trên nền tối: quầng sáng mờ quanh người
     "char_glow": 0.0,
+    # nguồn sáng chính trên nền (đèn pha, đèn đường): tự dò vị trí + màu, chiếu ngược lên nhân vật
+    "key_light": 0.0, "light_x": -1.0, "light_y": -1.0, "bg_bloom": 0.0,
     # khung xương kiểu game 2D: chuỗi JSON toạ độ khớp (tỉ lệ hộp nhân vật, chưa lật); "" = tự đoán
     "rig": "", "head_motion": 0.0, "arm_motion": 0.0,
     "rain": 0.4, "grain": 0.012, "camera_push": 0.0, "vignette": 0.25,
@@ -118,6 +120,33 @@ def prepare_character(src: str | Path, cache_dir: str | Path) -> Path:
     rgba = np.dstack([bgr[y0:y1, x0:x1], (alpha[y0:y1, x0:x1] * 255).astype(np.uint8)])
     cv2.imwrite(str(out), rgba)
     return out
+
+
+def defringe(rgb: np.ndarray, a: np.ndarray, px: float) -> tuple[np.ndarray, np.ndarray]:
+    """Khử viền nền cũ (thường là trắng) bám ở mép sau khi tách nền: mép lấy màu từ phía trong,
+    rồi thu alpha vào ~px điểm ảnh. Không làm thì nhân vật trên nền tối có viền trắng như hình dán."""
+    k = max(3, int(round(px * 2.5)) | 1)
+    inner = cv2.erode((a > 0.95).astype(np.float32), np.ones((k, k), np.uint8))
+    sig = max(1.0, px * 2.0)
+    num = cv2.GaussianBlur(rgb * inner[..., None], (0, 0), sig)
+    den = cv2.GaussianBlur(inner, (0, 0), sig)[..., None]
+    fill = num / np.maximum(den, 1e-4)
+    w = np.clip(1 - cv2.GaussianBlur(inner, (0, 0), max(0.8, px * 0.6)), 0, 1)[..., None] * (den > 1e-3)
+    rgb = rgb * (1 - w) + fill * w
+    a = cv2.erode(a.astype(np.float32), np.ones((3, 3), np.uint8), iterations=max(1, int(round(px * 0.6))))
+    a = cv2.GaussianBlur(a, (0, 0), max(0.6, px * 0.4))
+    return rgb.astype(np.float32), np.clip(a, 0, 1).astype(np.float32)
+
+
+def find_light(bg: np.ndarray) -> tuple[float, float, np.ndarray]:
+    """Đèn chính trên nền: mảng sáng nhất (sau khi làm mờ) — trả (x, y, màu RGB)."""
+    H, W = bg.shape[:2]
+    sm = cv2.resize(bg, (max(8, W // 8), max(8, H // 8)), interpolation=cv2.INTER_AREA)
+    lum = cv2.GaussianBlur(sm.mean(axis=2), (0, 0), 2.0)
+    y, x = np.unravel_index(int(np.argmax(lum)), lum.shape)
+    hot = sm.reshape(-1, 3)[(lum > np.percentile(lum, 99.7)).reshape(-1)]
+    col = hot.mean(axis=0) if len(hot) else np.array([255, 240, 220], np.float32)
+    return (x + 0.5) * W / sm.shape[1], (y + 0.5) * H / sm.shape[0], col.astype(np.float32)
 
 
 def _smooth01(x, e0, e1):
@@ -258,6 +287,14 @@ class Renderer:
         if c["bg_blur"] > 0:
             bg = cv2.GaussianBlur(bg, (0, 0), c["bg_blur"] * H / 1000)
         self.bg = bg * c["bg_brightness"]
+        self.light = find_light(self.bg) if c["light_y"] < 0 else (
+            c["light_x"] * W, c["light_y"] * H, find_light(self.bg)[2])
+        if c["bg_bloom"] > 0:
+            lum = self.bg.mean(axis=2, keepdims=True)
+            hot = self.bg * np.clip((lum - 170) / 70, 0, 1)            # chỉ chỗ thật sáng (bóng đèn)
+            bloom = (cv2.GaussianBlur(hot, (0, 0), H * 0.006) * 0.8 + cv2.GaussianBlur(hot, (0, 0), H * 0.03) * 0.9
+                     + cv2.GaussianBlur(hot, (0, 0), H * 0.09) * 0.6) * c["bg_bloom"]
+            self.bg = 255 - (255 - self.bg) * (1 - np.clip(bloom, 0, 255) / 255)
 
     def layout(self) -> Layout:
         return self._layout
@@ -279,6 +316,8 @@ class Renderer:
         interp = cv2.INTER_AREA if ch < ih else cv2.INTER_LANCZOS4
         im = cv2.resize(rgba, (cw, ch), interpolation=interp).astype(np.float32)
         rgb, a = im[..., :3], im[..., 3] / 255
+        rgb, a = defringe(rgb, a, max(1.5, ch / 900))
+        im = np.dstack([rgb, a * 255]).astype(np.float32)
         # đáy giày là hàng có alpha thấp nhất -> chân chạm feet_y
         rows = np.where(a.max(axis=1) > 0.3)[0]
         foot_row = int(rows.max()) if len(rows) else ch - 1
@@ -301,6 +340,27 @@ class Renderer:
         band = np.clip(a - inner, 0, 1) * 1.6
         band *= np.clip((0.40 - yy[..., 0]) / 0.25, 0, 1)        # chỉ tóc + vai
         rgb = rgb + (band * c["rim"])[..., None] * hex_rgb(c["rim_color"]) * 0.9
+        if c["key_light"] > 0:
+            # ánh sáng ngược từ đèn chính: viền phía quay về đèn sáng lên theo màu đèn
+            lx, ly, lcol = self.light
+            cx_, cy_ = x0 + cw / 2, y0 + ch * 0.3
+            dvec = np.array([lx - cx_, ly - cy_], np.float32)
+            dvec /= max(1e-3, float(np.hypot(*dvec)))
+            soft = cv2.GaussianBlur(a, (0, 0), max(1.0, ch * 0.004))
+            gx_ = cv2.Sobel(soft, cv2.CV_32F, 1, 0, ksize=3); gy_ = cv2.Sobel(soft, cv2.CV_32F, 0, 1, ksize=3)
+            nrm = np.sqrt(gx_ ** 2 + gy_ ** 2) + 1e-6
+            facing = np.clip((-gx_ * dvec[0] - gy_ * dvec[1]) / nrm, 0, 1) ** 1.5     # pháp tuyến hướng ra ngoài
+            facing = cv2.GaussianBlur(facing * (nrm > 0.002), (0, 0), max(1.0, ch * 0.01))
+            edge = np.clip(a - cv2.GaussianBlur(a, (0, 0), max(1.0, ch * 0.010)), 0, 1) * 2.2
+            edge_wide = np.clip(a - cv2.GaussianBlur(a, (0, 0), max(1.0, ch * 0.035)), 0, 1) * 0.9
+            rim_k = (edge + edge_wide) * np.clip(facing * 3, 0, 1)
+            # phía quay về đèn sáng hơn cả khối
+            xs = (np.arange(cw, dtype=np.float32) - cw / 2) / cw
+            ys = (np.arange(ch, dtype=np.float32) - ch * 0.3) / ch
+            side = np.clip(0.5 + (xs[None, :] * dvec[0] + ys[:, None] * dvec[1]) * 1.2, 0, 1)
+            lcol_n = lcol / max(1.0, float(lcol.max())) * 255
+            rgb = rgb * (1 + 0.25 * c["key_light"] * side[..., None])
+            rgb = rgb + (rim_k * c["key_light"])[..., None] * lcol_n * 0.85
         # light wrap: màu nền loang nhẹ vào mép nhân vật
         if c["light_wrap"] > 0:
             region = np.zeros((ch, cw, 3), np.float32)
@@ -362,7 +422,8 @@ class Renderer:
                 layer[sy0:sy1, sx0:sx1] = prem[sy0 - Lc.y0:sy1 - Lc.y0, sx0 - Lc.x0:sx1 - Lc.x0]
             wide = cv2.GaussianBlur(layer, (0, 0), max(2.0, H * 0.035))
             near = cv2.GaussianBlur(layer, (0, 0), max(1.0, H * 0.008))
-            self.glow = np.clip((wide * 0.55 + near * 0.35) * c["char_glow"], 0, 255).astype(np.float32)
+            # quầng rộng mờ; quầng hẹp chỉ chút ít (nhiều quá thành đường viền như hình dán)
+            self.glow = np.clip((wide * 0.6 + near * 0.06) * c["char_glow"], 0, 255).astype(np.float32)
 
     # bóng đổ + phản chiếu trên mặt đường ướt
     def _ground_effects(self, c):
