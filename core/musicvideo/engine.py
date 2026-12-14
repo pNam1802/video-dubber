@@ -403,7 +403,8 @@ class Renderer:
         for _side, w, along, on_face in self.rig.arms:
             arm = np.maximum(arm, w * _smooth01(along, 0.15, 0.35))         # cánh tay (trừ phần vai) không phải tóc
         hm *= 1 - arm
-        self.hair_mask = hair_mod.spread(hm, a, hh * 0.06)
+        # nới vùng tóc ra ngoài theo độ bay, kẻo ngọn tóc văng ra bị cắt cụt
+        self.hair_mask = hair_mod.spread(hm, a, hh * (0.04 + 0.05 * (c["hair"] + c["hair_swing"])))
         # độ xa chân tóc: 0 ở đỉnh đầu → 1 ở ngọn (ngọn bay nhiều nhất)
         crown = (fx, fy - 0.45 * hh)
         self.hair_s = np.clip((np.hypot(xxg - crown[0], yyg - crown[1]) - 0.25 * hh) / (2.2 * hh), 0, 1).astype(np.float32)
