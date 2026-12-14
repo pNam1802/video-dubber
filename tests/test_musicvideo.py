@@ -149,3 +149,17 @@ def test_char_glow_only_brightens(tmp_path):
     plain = Renderer(cfg, tmp_path / "cache").frame(1.0).astype(int)
     glow = Renderer({**cfg, "char_glow": 1.0, "hair_swing": 1.0}, tmp_path / "cache").frame(1.0).astype(int)
     assert (glow >= plain - 2).all() and glow.sum() > plain.sum()
+
+
+def test_find_light_and_defringe():
+    from core.musicvideo.engine import defringe, find_light
+
+    bg = np.full((300, 400, 3), 20, np.float32)
+    cv2.circle(bg, (300, 60), 12, (255, 240, 200), -1)
+    x, y, col = find_light(bg)
+    assert abs(x - 300) < 20 and abs(y - 60) < 20 and col[0] > col[2]
+    a = np.zeros((100, 100), np.float32); a[20:80, 20:80] = 1.0
+    rgb = np.full((100, 100, 3), 255, np.float32); rgb[22:78, 22:78] = 30      # viền trắng 2 px quanh khối tối
+    rgb2, a2 = defringe(rgb, a, 2.0)
+    edge = (a2 > 0.3) & (a2 < 0.99)
+    assert rgb2[edge].mean() < 150                                             # mép không còn trắng
