@@ -1,0 +1,84 @@
+"""Video nhạc: quyền admin, an toàn đường dẫn tư liệu, và engine dựng hình."""
+from __future__ import annotations
+
+import io
+
+import cv2
+import numpy as np
+import pytest
+
+from app import musicvideo as mv
+from core.musicvideo import Renderer, prepare_character
+
+
+def _figure_png(path, with_star=True):
+    """Nền trắng hơi nhiễu, một "người" tối ở giữa, một ngôi sao nhỏ tách rời ở góc."""
+    rng = np.random.default_rng(0)
+    img = np.full((400, 200, 3), 240, np.uint8) + rng.integers(0, 8, (400, 200, 3), dtype=np.uint8)
+    cv2.rectangle(img, (80, 40), (120, 380), (60, 50, 70), -1)        # thân
+    cv2.circle(img, (100, 40), 22, (180, 170, 200), -1)                # đầu
+    cv2.circle(img, (100, 40), 22, (30, 30, 30), 2)
+    if with_star:
+        cv2.drawMarker(img, (25, 25), (0, 0, 0), cv2.MARKER_STAR, 14, 2)
+    cv2.imwrite(str(path), img)
+
+
+def _bg_png(path):
+    img = np.zeros((300, 400, 3), np.uint8)
+    img[:150] = (90, 60, 40); img[150:] = (40, 40, 40)
+    cv2.imwrite(str(path), img)
+
+
+def test_prepare_character_keeps_only_the_figure(tmp_path):
+    src = tmp_path / "char.png"; _figure_png(src)
+    out = prepare_character(src, tmp_path / "cache")
+    rgba = cv2.imread(str(out), cv2.IMREAD_UNCHANGED)
+    assert rgba.shape[2] == 4
+    h, w = rgba.shape[:2]
+    # cắt sát người (thân 40 px + viền), ngôi sao ở góc đã bị bỏ
+    assert w < 70 and h > 350
+    assert rgba[..., 3].max() == 255 and rgba[0, 0, 3] == 0
+    # gọi lại dùng bản cache
+    assert prepare_character(src, tmp_path / "cache") == out
+
+
+def test_perspective_height_follows_feet_position(tmp_path):
+    ch, bg = tmp_path / "c.png", tmp_path / "b.png"
+    _figure_png(ch, with_star=False); _bg_png(bg)
+    base = {"background": str(bg), "character": str(ch), "width": 400, "height": 300,
+            "horizon_y": 0.5, "camera_height_m": 1.5, "person_height_m": 1.5, "rain": 0}
+    near = Renderer({**base, "feet_y": 0.9}, tmp_path / "cache").layout()
+    far = Renderer({**base, "feet_y": 0.7}, tmp_path / "cache").layout()
+    # người cao bằng máy ảnh: đỉnh đầu nằm đúng đường chân trời, gần hay xa đều vậy
+    assert near.ch == pytest.approx(0.4 * 300, abs=2)
+    assert far.ch == pytest.approx(0.2 * 300, abs=2)
+    r = Renderer({**base, "feet_y": 0.9, "label": "Bài hát", "show_dots": True}, tmp_path / "cache")
+    frame = r.frame(1.0, total=5.0)
+    assert frame.shape == (300, 400, 3) and frame.dtype == np.uint8
+
+
+def test_pages_and_api_are_admin_only(as_user):
+    assert as_user.get("/quan-tri/video-nhac").status_code == 403
+    assert as_user.get("/api/musicvideo/project").status_code == 403
+    assert as_user.get("/api/musicvideo/assets").status_code == 403
+
+
+def test_admin_page_and_project_roundtrip(as_admin):
+    assert as_admin.get("/quan-tri/video-nhac").status_code == 200
+    res = as_admin.post("/api/musicvideo/project", json={"feet_y": 0.8, "flip": True, "background": "../../etc/passwd",
+                                                          "unknown": 1})
+    cfg = res.get_json()["config"]
+    assert cfg["feet_y"] == 0.8 and cfg["flip"] is True
+    assert cfg["background"] == "" and "unknown" not in cfg
+
+
+def test_upload_and_serve_assets_stay_inside_folder(as_admin):
+    bad = as_admin.post("/api/musicvideo/assets", data={"file": (io.BytesIO(b"x"), "evil.exe")},
+                        content_type="multipart/form-data")
+    assert bad.status_code == 400
+    ok = as_admin.post("/api/musicvideo/assets", data={"file": (io.BytesIO(b"[]"), "../loi bai.json")},
+                       content_type="multipart/form-data")
+    assert ok.status_code == 200 and ok.get_json()["name"] == "loi_bai.json"
+    assert (mv.ASSETS / "loi_bai.json").exists()
+    assert as_admin.get("/api/musicvideo/assets/loi_bai.json").status_code == 200
+    assert as_admin.get("/api/musicvideo/assets/..%2Fprojects%2Fdefault.json").status_code == 404

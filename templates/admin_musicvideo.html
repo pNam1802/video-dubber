@@ -1,0 +1,361 @@
+{% extends "layout.html" %}
+{% block title %}Video nhạc · Nora{% endblock %}
+
+{% block content %}
+<div class="mb-lg flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h2 class="page-title">
+      <span class="material-symbols-outlined text-[32px] text-primary">music_video</span>Video nhạc
+    </h2>
+    <p class="font-body-md text-body-md text-on-surface-variant mt-1">Nhân vật 2D đứng giữa phố thật — kéo để đặt chỗ đứng, chiều cao tự theo phối cảnh</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <button id="btnSave" class="btn-secondary btn-sm"><span class="material-symbols-outlined text-[18px]">save</span>Lưu</button>
+    <button id="btnPreview" class="btn-secondary btn-sm"><span class="material-symbols-outlined text-[18px]">visibility</span>Xem khung thật</button>
+    <button id="btnRender" class="btn-primary btn-sm"><span class="material-symbols-outlined text-[18px]">play_arrow</span>Dựng video</button>
+  </div>
+</div>
+
+<div id="errorBox" class="hidden bg-error-container/20 border border-error/50 rounded-2xl p-md mb-lg font-body-md text-body-md text-error"></div>
+
+<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-lg">
+  <div class="flex flex-col gap-md min-w-0">
+    <div class="bg-surface-container rounded-2xl border border-outline-variant/40 p-md">
+      <div id="stageWrap" class="relative w-full select-none">
+        <canvas id="stage" class="w-full rounded-xl bg-black cursor-grab touch-none"></canvas>
+      </div>
+      <p class="font-label-sm text-label-sm text-on-surface-variant mt-2">
+        Kéo nhân vật để đổi chỗ đứng · lăn chuột trên nhân vật để chỉnh chiều cao · kéo vạch xanh cho trùng tầm mắt máy ảnh (điểm tụ của con phố) · kéo khung chữ để dời lời bài hát.
+        Khung này chỉ xem nhanh bố cục; ánh sáng, bóng, phản chiếu và mưa xem bằng <b>Xem khung thật</b>.
+      </p>
+      <p id="saveState" class="font-label-sm text-label-sm text-on-surface-variant mt-1"></p>
+    </div>
+
+    <div id="previewCard" class="hidden bg-surface-container rounded-2xl border border-outline-variant/40 p-md">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <h3 class="font-title-md text-title-md text-on-surface">Khung thật (engine dựng)</h3>
+        <label class="font-label-sm text-label-sm text-on-surface-variant flex items-center gap-2">giây
+          <input id="previewT" type="number" min="0" step="0.5" value="3" class="input !w-20 !py-1">
+        </label>
+      </div>
+      <img id="previewImg" class="w-full rounded-xl" alt="Khung dựng thật">
+    </div>
+
+    <div id="renderCard" class="hidden bg-surface-container rounded-2xl border border-outline-variant/40 p-md">
+      <h3 class="font-title-md text-title-md text-on-surface mb-2">Dựng video</h3>
+      <div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+        <div id="renderBar" class="h-full bg-primary transition-all" style="width:0%"></div>
+      </div>
+      <p id="renderText" class="font-label-sm text-label-sm text-on-surface-variant mt-2"></p>
+      <video id="renderVideo" class="hidden w-full rounded-xl mt-md" controls></video>
+      <a id="renderLink" class="hidden btn-ghost btn-sm mt-2" href="#"><span class="material-symbols-outlined text-[18px]">download</span>Tải video</a>
+    </div>
+  </div>
+
+  <aside id="panel" class="flex flex-col gap-md">
+    <div class="bg-surface-container rounded-2xl border border-outline-variant/40 p-md">
+      <h3 class="font-title-md text-title-md text-on-surface mb-2 flex items-center gap-2"><span class="material-symbols-outlined text-[20px] text-primary">photo_camera</span>Tư liệu</h3>
+      <div class="flex flex-col gap-2" id="assetFields"></div>
+      <label class="btn-ghost btn-sm mt-2 cursor-pointer w-fit">
+        <span class="material-symbols-outlined text-[18px]">upload</span>Tải lên ảnh / nhạc / lời
+        <input id="upload" type="file" class="hidden" accept=".jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.json,.txt,.lrc">
+      </label>
+    </div>
+    <div id="groups" class="flex flex-col gap-md"></div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const CSRF = "{{ csrf_token() }}";
+  const $ = (id) => document.getElementById(id);
+  const api = (path, opts = {}) => fetch("/api/musicvideo" + path, opts);
+  const post = (path, body) => api(path, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": CSRF}, body: JSON.stringify(body)});
+
+  // [khoá, nhãn, min, max, bước] — nhóm theo thứ tự hiện trên trang
+  const GROUPS = [
+    ["Phối cảnh", '<span class="material-symbols-outlined text-[20px] text-primary">person</span>', [
+      ["auto_scale", "Chiều cao tự theo phối cảnh", "bool"],
+      ["person_height_m", "Chiều cao nhân vật (m)", 1.3, 1.9, 0.01],
+      ["camera_height_m", "Độ cao máy ảnh (m)", 0.8, 2.2, 0.05],
+      ["horizon_y", "Đường chân trời", 0.1, 0.9, 0.001],
+      ["char_height", "Chiều cao (khi tắt tự động)", 0.1, 1.5, 0.005],
+      ["char_x", "Vị trí ngang", -0.2, 1.2, 0.001],
+      ["feet_y", "Chỗ chân chạm đất", 0.2, 1.4, 0.001],
+      ["flip", "Lật ngang nhân vật", "bool"],
+    ]],
+    ["Bối cảnh", '<span class="material-symbols-outlined text-[20px] text-primary">photo_camera</span>', [
+      ["bg_zoom", "Phóng ảnh nền", 1, 2.5, 0.01],
+      ["bg_x", "Dịch nền ngang", 0, 1, 0.005],
+      ["bg_y", "Dịch nền dọc", 0, 1, 0.005],
+      ["bg_brightness", "Độ sáng nền", 0.4, 1.4, 0.01],
+      ["bg_blur", "Xoá phông nền", 0, 6, 0.1],
+    ]],
+    ["Ánh sáng", '<span class="material-symbols-outlined text-[20px] text-primary">light_mode</span>', [
+      ["exposure", "Độ sáng nhân vật", 0.3, 1.3, 0.01],
+      ["ambient_tint", "Ăn màu môi trường", 0, 1, 0.01],
+      ["warmth", "Ấm / lạnh", -1, 1, 0.01],
+      ["top_light", "Sáng trên, tối chân", 0, 0.8, 0.01],
+      ["rim", "Viền sáng tóc + vai", 0, 1.5, 0.01],
+      ["rim_color", "Màu viền sáng", "color"],
+      ["light_wrap", "Màu nền loang vào mép", 0, 0.6, 0.01],
+      ["char_soften", "Làm mềm nét vẽ", 0, 2, 0.05],
+      ["shadow", "Bóng dưới chân", 0, 1, 0.01],
+      ["cast_shadow", "Bóng đổ về trước", 0, 1, 0.01],
+      ["reflection", "Phản chiếu mặt đường ướt", 0, 0.8, 0.01],
+    ]],
+    ["Chuyển động", '<span class="material-symbols-outlined text-[20px] text-primary">wind_power</span>', [
+      ["breathing", "Thở", 0, 3, 0.05],
+      ["sway", "Đung đưa người", 0, 3, 0.05],
+      ["hair", "Gió thổi tóc", 0, 3, 0.05],
+      ["blink", "Chớp mắt", "bool"],
+      ["rain", "Mưa", 0, 1.5, 0.01],
+      ["grain", "Hạt phim", 0, 0.06, 0.001],
+      ["camera_push", "Máy ảnh tiến dần", 0, 0.15, 0.005],
+      ["vignette", "Tối góc", 0, 0.7, 0.01],
+    ]],
+    ["Chữ", '<span class="material-symbols-outlined text-[20px] text-primary">text_fields</span>', [
+      ["label", "Tên bài (dòng nhỏ)", "text"],
+      ["show_dots", "Hiện hai chấm ••", "bool"],
+      ["text_x", "Chữ: ngang", 0, 0.9, 0.001],
+      ["text_y", "Chữ: dọc", 0.05, 0.95, 0.001],
+      ["text_size", "Cỡ chữ", 0.02, 0.1, 0.001],
+      ["text_width", "Bề rộng dòng", 0.15, 0.8, 0.005],
+    ]],
+    ["Xuất video", '<span class="material-symbols-outlined text-[20px] text-primary">tune</span>', [
+      ["size", "Khung hình", "size"],
+      ["fps", "Khung/giây", 24, 60, 1],
+      ["audio_start", "Bắt đầu nhạc từ giây", 0, 600, 0.5],
+      ["duration", "Độ dài (0 = hết bài)", 0, 600, 0.5],
+      ["workers", "Số tiến trình (RAM ~0,7 GB mỗi cái ở 4K)", 1, 4, 1],
+    ]],
+  ];
+  const SIZES = [["2880x2160", "4K · 4:3 (2880×2160)"], ["3840x2160", "4K · 16:9 (3840×2160)"], ["2160x3840", "4K · dọc 9:16"],
+                 ["1440x1080", "4:3 (1440×1080)"], ["1920x1080", "1080p 16:9"], ["1080x1920", "Dọc 1080×1920"]];
+  const ASSETS = [["background", "Ảnh bối cảnh", "image"], ["character", "Ảnh nhân vật", "image"],
+                  ["music", "Nhạc", "audio"], ["lyrics", "Lời bài hát (tuỳ chọn)", "lyrics"]];
+
+  let cfg = {}, assets = [], workers = 2;
+  const bgImg = new Image(), charImg = new Image();
+  const canvas = $("stage"), ctx = canvas.getContext("2d");
+  const inputs = {};
+
+  function showError(msg) { $("errorBox").textContent = msg || ""; $("errorBox").classList.toggle("hidden", !msg); }
+  const fmt = (v, step) => step >= 1 ? String(Math.round(v)) : Number(v).toFixed(step < 0.01 ? 3 : 2);
+
+  // ── Panel ─────────────────────────────────────────────
+  function buildPanel() {
+    const box = $("assetFields"); box.innerHTML = "";
+    for (const [key, label, kind] of ASSETS) {
+      const wrap = document.createElement("label");
+      wrap.className = "flex flex-col gap-1 font-label-sm text-label-sm text-on-surface-variant";
+      const sel = document.createElement("select"); sel.className = "input !py-1.5";
+      const none = kind === "lyrics" || kind === "audio" ? '<option value="">— không —</option>' : '<option value="">— chọn —</option>';
+      sel.innerHTML = none + assets.filter(a => a.kind === kind).map(a => `<option value="${a.name}">${a.name}</option>`).join("");
+      sel.value = cfg[key] || "";
+      sel.onchange = () => { cfg[key] = sel.value; loadImages(); changed(); };
+      wrap.append(label, sel); box.append(wrap);
+    }
+    const groups = $("groups"); groups.innerHTML = "";
+    for (const [title, icon, fields] of GROUPS) {
+      const card = document.createElement("details");
+      card.className = "bg-surface-container rounded-2xl border border-outline-variant/40 p-md";
+      card.open = title === "Phối cảnh" || title === "Ánh sáng";
+      card.innerHTML = `<summary class="font-title-md text-title-md text-on-surface cursor-pointer flex items-center gap-2">${icon}${title}</summary>`;
+      const body = document.createElement("div"); body.className = "flex flex-col gap-3 mt-3";
+      for (const [key, label, a, b, step] of fields) body.append(field(key, label, a, b, step));
+      card.append(body); groups.append(card);
+    }
+  }
+
+  function field(key, label, a, b, step) {
+    const row = document.createElement("label");
+    row.className = "flex flex-col gap-1 font-label-sm text-label-sm text-on-surface-variant";
+    if (a === "bool") {
+      row.className = "flex items-center gap-2 font-label-sm text-label-sm text-on-surface-variant";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "accent-primary";
+      cb.checked = !!cfg[key]; cb.onchange = () => { cfg[key] = cb.checked; changed(); };
+      inputs[key] = {set: () => cb.checked = !!cfg[key]};
+      row.append(cb, label); return row;
+    }
+    if (a === "color" || a === "text") {
+      const inp = document.createElement("input"); inp.type = a; inp.className = a === "text" ? "input !py-1.5" : "w-16 h-8 rounded";
+      inp.value = cfg[key] || ""; inp.oninput = () => { cfg[key] = inp.value; changed(); };
+      inputs[key] = {set: () => inp.value = cfg[key] || ""};
+      row.append(label, inp); return row;
+    }
+    if (a === "size") {
+      const sel = document.createElement("select"); sel.className = "input !py-1.5";
+      sel.innerHTML = SIZES.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+      sel.value = `${cfg.width}x${cfg.height}`;
+      sel.onchange = () => { const [w, h] = sel.value.split("x").map(Number); cfg.width = w; cfg.height = h; resize(); changed(); };
+      inputs[key] = {set: () => sel.value = `${cfg.width}x${cfg.height}`};
+      row.append(label, sel); return row;
+    }
+    const head = document.createElement("div"); head.className = "flex justify-between";
+    const val = document.createElement("span"); val.className = "tabular text-primary";
+    head.append(label, val);
+    const r = document.createElement("input"); r.type = "range"; r.min = a; r.max = b; r.step = step; r.className = "w-full accent-primary";
+    const get = () => key === "workers" ? workers : cfg[key];
+    const set = () => { r.value = get(); val.textContent = fmt(get(), step); };
+    r.oninput = () => { const v = Number(r.value); if (key === "workers") workers = v; else cfg[key] = v; val.textContent = fmt(v, step); draw(); changed(); };
+    inputs[key] = {set}; set();
+    row.append(head, r); return row;
+  }
+  const syncInputs = (...keys) => keys.forEach(k => inputs[k] && inputs[k].set());
+
+  // ── Khung kéo-thả ─────────────────────────────────────
+  function resize() {
+    const w = $("stageWrap").clientWidth;
+    canvas.width = Math.round(w * devicePixelRatio);
+    canvas.height = Math.round(w * cfg.height / cfg.width * devicePixelRatio);
+    draw();
+  }
+  function loadImages() {
+    bgImg.src = cfg.background ? "/api/musicvideo/assets/" + encodeURIComponent(cfg.background) : "";
+    charImg.src = cfg.character ? "/api/musicvideo/cutout/" + encodeURIComponent(cfg.character) : "";
+  }
+  bgImg.onload = charImg.onload = () => draw();
+  charImg.onerror = () => cfg.character && showError("Không tách được nền ảnh nhân vật — thử ảnh nền trắng/trơn hoặc PNG trong suốt.");
+
+  function charBox() {
+    const W = canvas.width, H = canvas.height;
+    if (!charImg.naturalWidth) return null;
+    const ch = cfg.auto_scale ? (cfg.feet_y - cfg.horizon_y) * H * cfg.person_height_m / Math.max(0.3, cfg.camera_height_m) : cfg.char_height * H;
+    const cw = charImg.naturalWidth * ch / charImg.naturalHeight;
+    return {x: cfg.char_x * W - cw / 2, y: cfg.feet_y * H - ch, w: cw, h: ch};
+  }
+  function textBox() {
+    const W = canvas.width, H = canvas.height, s = cfg.text_size * H;
+    return {x: cfg.text_x * W, y: cfg.text_y * H - s * 1.4, w: cfg.text_width * W, h: s * 5.2};
+  }
+
+  function draw() {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    if (bgImg.naturalWidth) {
+      const s = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight) * Math.max(1, cfg.bg_zoom);
+      const sw = bgImg.naturalWidth * s, sh = bgImg.naturalHeight * s;
+      ctx.filter = `brightness(${cfg.bg_brightness}) blur(${cfg.bg_blur * H / 1000}px)`;
+      ctx.drawImage(bgImg, -(sw - W) * cfg.bg_x, -(sh - H) * cfg.bg_y, sw, sh);
+      ctx.filter = "none";
+    }
+    const hz = cfg.horizon_y * H;
+    ctx.save(); ctx.setLineDash([10 * devicePixelRatio, 8 * devicePixelRatio]); ctx.strokeStyle = "rgba(120,200,255,.9)";
+    ctx.lineWidth = 2 * devicePixelRatio; ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(W, hz); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = "rgba(120,200,255,.95)"; ctx.font = `${12 * devicePixelRatio}px sans-serif`;
+    ctx.fillText("tầm mắt máy ảnh", 8 * devicePixelRatio, hz - 6 * devicePixelRatio);
+    const b = charBox();
+    if (b) {
+      ctx.save(); ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath();
+      ctx.ellipse(cfg.char_x * W, cfg.feet_y * H, b.w * 0.42, b.h * 0.022, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.filter = `brightness(${cfg.exposure * 1.25})`;
+      if (cfg.flip) { ctx.translate(b.x + b.w, b.y); ctx.scale(-1, 1); ctx.drawImage(charImg, 0, 0, b.w, b.h); }
+      else ctx.drawImage(charImg, b.x, b.y, b.w, b.h);
+      ctx.restore();
+    }
+    const t = textBox();
+    ctx.save(); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.setLineDash([6 * devicePixelRatio, 6 * devicePixelRatio]);
+    ctx.strokeRect(t.x, t.y, t.w, t.h); ctx.fillStyle = "#fff";
+    if (cfg.lyrics) { ctx.font = `700 ${cfg.text_size * H}px sans-serif`; ctx.fillText("Lời bài hát", t.x, t.y + cfg.text_size * H * 2.2); }
+    if (cfg.label) { ctx.font = `600 ${cfg.text_size * H * 0.42}px sans-serif`; ctx.fillText(`_ ${cfg.label} _`, t.x, t.y + t.h - 4); }
+    ctx.restore();
+  }
+
+  // kéo: nhân vật / đường chân trời / khung chữ
+  let drag = null;
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); return {x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height}; };
+  const inside = (p, b) => b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+  canvas.addEventListener("pointerdown", (e) => {
+    const p = pos(e), W = canvas.width, H = canvas.height;
+    if (inside(p, charBox())) drag = {kind: "char", dx: p.x - cfg.char_x * W, dy: p.y - cfg.feet_y * H};
+    else if (inside(p, textBox())) drag = {kind: "text", dx: p.x - cfg.text_x * W, dy: p.y - cfg.text_y * H};
+    else if (Math.abs(p.y - cfg.horizon_y * H) < 10 * devicePixelRatio) drag = {kind: "horizon"};
+    if (drag) { canvas.setPointerCapture(e.pointerId); canvas.classList.replace("cursor-grab", "cursor-grabbing"); }
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const p = pos(e), W = canvas.width, H = canvas.height;
+    if (drag.kind === "char") { cfg.char_x = (p.x - drag.dx) / W; cfg.feet_y = (p.y - drag.dy) / H; syncInputs("char_x", "feet_y"); }
+    else if (drag.kind === "text") { cfg.text_x = (p.x - drag.dx) / W; cfg.text_y = (p.y - drag.dy) / H; syncInputs("text_x", "text_y"); }
+    else { cfg.horizon_y = Math.min(0.95, Math.max(0.05, p.y / H)); syncInputs("horizon_y"); }
+    draw();
+  });
+  const endDrag = () => { if (drag) { drag = null; canvas.classList.replace("cursor-grabbing", "cursor-grab"); changed(); } };
+  canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("wheel", (e) => {
+    if (!inside(pos(e), charBox())) return;
+    e.preventDefault();
+    const k = e.deltaY < 0 ? 1 : -1;
+    if (cfg.auto_scale) { cfg.person_height_m = Math.min(1.9, Math.max(1.3, cfg.person_height_m + 0.01 * k)); syncInputs("person_height_m"); }
+    else { cfg.char_height = Math.min(1.5, Math.max(0.1, cfg.char_height * (1 + 0.02 * k))); syncInputs("char_height"); }
+    draw(); changed();
+  }, {passive: false});
+
+  // ── Lưu / xem thật / dựng ─────────────────────────────
+  let saveTimer = null;
+  function changed() { draw(); $("saveState").textContent = "Chưa lưu…"; clearTimeout(saveTimer); saveTimer = setTimeout(save, 900); }
+  async function save() {
+    clearTimeout(saveTimer);
+    const res = await post("/project", cfg);
+    if (res.ok) { $("saveState").textContent = "Đã lưu " + new Date().toLocaleTimeString("vi-VN"); showError(""); }
+    else showError("Không lưu được cấu hình.");
+  }
+  async function preview() {
+    $("btnPreview").disabled = true; $("saveState").textContent = "Đang dựng khung thật…";
+    try {
+      const res = await post("/preview", {config: cfg, t: Number($("previewT").value) || 0});
+      if (!res.ok) { const j = await res.json().catch(() => ({})); showError(j.error || "Không dựng được khung."); return; }
+      const url = URL.createObjectURL(await res.blob());
+      $("previewImg").src = url; $("previewCard").classList.remove("hidden"); showError("");
+      $("saveState").textContent = "Đã dựng khung thật.";
+      $("previewCard").scrollIntoView({behavior: "smooth", block: "nearest"});
+    } finally { $("btnPreview").disabled = false; }
+  }
+  async function render() {
+    await save();
+    const res = await post("/render", {config: cfg, workers});
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { showError(j.error || "Không bắt đầu dựng được."); return; }
+    $("renderCard").classList.remove("hidden"); $("renderVideo").classList.add("hidden"); $("renderLink").classList.add("hidden");
+    poll();
+  }
+  async function poll() {
+    const j = await (await api("/render")).json();
+    $("renderBar").style.width = Math.round(j.progress * 100) + "%";
+    if (j.state === "running") {
+      const sec = Math.round(Date.now() / 1000 - j.started);
+      $("renderText").textContent = `Đang dựng… ${Math.round(j.progress * 100)}% · ${Math.floor(sec / 60)} phút ${sec % 60} giây`;
+      $("btnRender").disabled = true; setTimeout(poll, 2000); return;
+    }
+    $("btnRender").disabled = false;
+    if (j.state === "done") {
+      const url = "/api/musicvideo/out/" + encodeURIComponent(j.file);
+      $("renderText").textContent = "Xong: " + j.file;
+      $("renderVideo").src = url; $("renderVideo").classList.remove("hidden");
+      $("renderLink").href = url + "?download=1"; $("renderLink").classList.remove("hidden");
+    } else if (j.state === "error") { $("renderText").textContent = "Lỗi: " + j.error; }
+  }
+  $("btnSave").onclick = save; $("btnPreview").onclick = preview; $("btnRender").onclick = render;
+  $("upload").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const form = new FormData(); form.append("file", f);
+    const res = await api("/assets", {method: "POST", body: form, headers: {"X-CSRFToken": CSRF}});
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { showError(j.error || "Tải lên thất bại."); return; }
+    await refreshAssets(); e.target.value = "";
+  };
+  async function refreshAssets() { assets = (await (await api("/assets")).json()).assets; buildPanel(); }
+
+  (async () => {
+    const j = await (await api("/project")).json();
+    cfg = j.config;
+    await refreshAssets();
+    loadImages(); resize();
+    const st = await (await api("/render")).json();
+    if (st.state !== "idle") { $("renderCard").classList.remove("hidden"); poll(); }
+  })();
+  addEventListener("resize", resize);
+})();
+</script>
+{% endblock %}
