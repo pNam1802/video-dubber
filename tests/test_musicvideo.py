@@ -140,3 +140,12 @@ def test_default_motion_keeps_body_still(tmp_path):
     shut = blink_rows(y, 40, 60, 1.0)
     assert np.array_equal(shut[:23], y[:23]) and np.array_equal(shut[61:], y[61:])   # ngoài mắt + mí: giữ nguyên
     assert shut[50] < 41                                                          # giữa mắt lấy từ mí trên (da)
+
+
+def test_char_glow_only_brightens(tmp_path):
+    ch, bg = tmp_path / "c.png", tmp_path / "b.png"
+    _figure_png(ch, with_star=False); _bg_png(bg)
+    cfg = {"background": str(bg), "character": str(ch), "width": 400, "height": 300, "rain": 0, "grain": 0, "vignette": 0}
+    plain = Renderer(cfg, tmp_path / "cache").frame(1.0).astype(int)
+    glow = Renderer({**cfg, "char_glow": 1.0, "hair_swing": 1.0}, tmp_path / "cache").frame(1.0).astype(int)
+    assert (glow >= plain - 2).all() and glow.sum() > plain.sum()

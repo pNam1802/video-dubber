@@ -48,6 +48,10 @@ DEFAULTS: dict = {
     # chuyển động / không khí
     # mặc định thân đứng yên: chỉ tóc bay, mắt chớp, vạt áo/váy phất nhẹ
     "breathing": 0.0, "sway": 0.0, "hair": 1.0, "cloth": 0.5, "blink": True,
+    # tóc đung đưa qua lại theo gió (con lắc, ngọn trễ pha) — kiểu tóc dài nhân vật MMD
+    "hair_swing": 0.0,
+    # nhân vật phát sáng nhẹ trên nền tối: quầng sáng mờ quanh người
+    "char_glow": 0.0,
     # khung xương kiểu game 2D: chuỗi JSON toạ độ khớp (tỉ lệ hộp nhân vật, chưa lật); "" = tự đoán
     "rig": "", "head_motion": 0.0, "arm_motion": 0.0,
     "rain": 0.4, "grain": 0.012, "camera_push": 0.0, "vignette": 0.25,
@@ -348,6 +352,17 @@ class Renderer:
         cm = hair_mod.cloth_mask(im[..., :3], a, hh, J["hips"][1], bottom) * (1 - hm)
         self.cloth_mask = hair_mod.spread(cm, a, hh * 0.05)
         self.eyes = hair_mod.find_eyes(im[..., :3], a, (fx, fy), hh)
+        self.glow = None
+        if c["char_glow"] > 0:
+            layer = np.zeros((H, W, 3), np.float32)
+            prem = self.char[..., :3] * (self.char[..., 3:4] / 255)
+            Lc = self._layout
+            sy0, sy1 = max(0, Lc.y0), min(H, Lc.y0 + ch); sx0, sx1 = max(0, Lc.x0), min(W, Lc.x0 + cw)
+            if sy1 > sy0 and sx1 > sx0:
+                layer[sy0:sy1, sx0:sx1] = prem[sy0 - Lc.y0:sy1 - Lc.y0, sx0 - Lc.x0:sx1 - Lc.x0]
+            wide = cv2.GaussianBlur(layer, (0, 0), max(2.0, H * 0.035))
+            near = cv2.GaussianBlur(layer, (0, 0), max(1.0, H * 0.008))
+            self.glow = np.clip((wide * 0.55 + near * 0.35) * c["char_glow"], 0, 255).astype(np.float32)
 
     # bóng đổ + phản chiếu trên mặt đường ướt
     def _ground_effects(self, c):
@@ -525,6 +540,13 @@ class Renderer:
             dy = -np.abs(dx) * 0.25 + np.sin(0.7 * w - 2.0 * s) * (s ** 1.4) * 0.006 * hh * c["hair"]
             mx = mx - (dx + lag) * self.hair_mask
             my = my - dy * self.hair_mask
+        if c["hair_swing"] > 0:
+            s_ = self.hair_s
+            # con lắc chu kỳ ~3,4 s; ngọn trễ pha nên tóc uốn cong như bị gió đẩy qua lại
+            swing = (np.sin(tau * t / 3.4 - 1.3 * s_) + 0.25 * np.sin(tau * t / 1.7 - 2.0 * s_ + 0.6))
+            sdx = swing * (s_ ** 1.25) * 0.055 * hh * c["hair_swing"]
+            mx = mx - sdx * self.hair_mask
+            my = my + np.abs(sdx) * 0.12 * self.hair_mask      # ngọn nhích lên khi văng ra
         if c["cloth"] > 0:
             w = tau * t / 1.9
             cdx = (0.6 * gust + np.sin(w + gx / hh * 2.2) + 0.3 * np.sin(2.1 * w + gx / hh * 4.1)) * 0.018 * hh * c["cloth"]
@@ -564,6 +586,8 @@ class Renderer:
                 ripple = cv2.remap(ripple, xx + dx, yy, cv2.INTER_LINEAR)
             self._over(img, ripple, L.x0, int(L.feet_y))
         self._over(img, self._animate(t), L.x0, L.y0)
+        if self.glow is not None:
+            img = 255 - (255 - img) * (1 - self.glow / 255)          # screen: chỉ làm sáng
         rain = self._rain(t)
         if rain is not None:
             img = img + rain * np.array([200, 210, 225], np.float32)
