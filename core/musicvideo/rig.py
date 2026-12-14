@@ -79,21 +79,29 @@ def _rot(theta, pivot, d=(0.0, 0.0), sy=1.0):
     return T @ R @ S
 
 
+BLINK_CLOSE, BLINK_HOLD, BLINK_OPEN = 0.14, 0.08, 0.26   # giây: khép êm, nhắm thoáng, mở chậm hơn khép
+
+
+def _ease(u: float) -> float:
+    return u * u * (3 - 2 * u)
+
+
 def blink_curve(t: float, seed: int = 7) -> float:
-    """0 = mở, 1 = nhắm. Nhịp chớp giả ngẫu nhiên 2,2–5,5 s, ~1/4 lần chớp đôi; tất định theo t."""
+    """0 = mở, 1 = nhắm. Nhịp chớp giả ngẫu nhiên 2,5–6 s, ~1/5 lần chớp đôi; tất định theo t."""
     rng = np.random.default_rng(seed)
     k, tt = 0.0, 1.2
+    total = BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN
     while tt < t + 1:
-        times = [tt] + ([tt + 0.28] if rng.random() < 0.25 else [])
+        times = [tt] + ([tt + total + 0.12] if rng.random() < 0.2 else [])
         for b in times:
             u = t - b
-            if 0 <= u < 0.06:
-                k = max(k, u / 0.06)
-            elif 0.06 <= u < 0.10:
+            if 0 <= u < BLINK_CLOSE:
+                k = max(k, _ease(u / BLINK_CLOSE))
+            elif BLINK_CLOSE <= u < BLINK_CLOSE + BLINK_HOLD:
                 k = 1.0
-            elif 0.10 <= u < 0.22:
-                k = max(k, 1 - (u - 0.10) / 0.12)
-        tt += rng.uniform(2.2, 5.5)
+            elif BLINK_CLOSE + BLINK_HOLD <= u < total:
+                k = max(k, 1 - _ease((u - BLINK_CLOSE - BLINK_HOLD) / BLINK_OPEN))
+        tt += rng.uniform(2.5, 6.0)
     return k
 
 
