@@ -130,7 +130,7 @@ def all_icons_actually_rendered(app, client, as_user, as_admin, user) -> set[str
         db.session.add(series)
         db.session.commit()
         series_id = series.id
-    for path in ["/quan-tri/thong-ke", "/quan-tri/nguoi-dung", "/quan-tri/he-thong", "/quan-tri/xuong-kich-ban",
+    for path in ["/quan-tri/thong-ke", "/quan-tri/nguoi-dung", "/quan-tri/he-thong", "/quan-tri/xuong-kich-ban", "/quan-tri/video-nhac",
                  f"/quan-tri/xuong-kich-ban/{series_id}"]:
         found |= rendered_icon_names(as_admin.get(path).get_data(as_text=True))
 
