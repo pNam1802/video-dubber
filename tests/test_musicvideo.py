@@ -128,3 +128,15 @@ def test_rig_moves_head_keeps_feet():
 
 def test_rig_guess_api_admin_only(as_user):
     assert as_user.get("/api/musicvideo/rig/x.png").status_code == 403
+
+
+def test_default_motion_keeps_body_still(tmp_path):
+    from core.musicvideo import DEFAULTS
+    from core.musicvideo.hair import blink_rows
+
+    assert DEFAULTS["breathing"] == DEFAULTS["sway"] == DEFAULTS["head_motion"] == DEFAULTS["arm_motion"] == 0
+    assert DEFAULTS["camera_push"] == 0 and DEFAULTS["hair"] > 0
+    y = np.arange(0, 100, dtype=np.float32)
+    shut = blink_rows(y, 40, 60, 1.0)
+    assert np.array_equal(shut[:23], y[:23]) and np.array_equal(shut[61:], y[61:])   # ngoài mắt + mí: giữ nguyên
+    assert shut[50] < 41                                                          # giữa mắt lấy từ mí trên (da)

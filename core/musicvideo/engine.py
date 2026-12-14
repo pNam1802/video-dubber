@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from . import hair as hair_mod
 from . import rig as rig_mod
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "fonts"
@@ -45,10 +46,11 @@ DEFAULTS: dict = {
     "rim": 0.35, "rim_color": "#d8e6ff", "light_wrap": 0.12, "char_soften": 0.6,
     "shadow": 0.65, "cast_shadow": 0.35, "reflection": 0.28,
     # chuyển động / không khí
-    "breathing": 1.0, "sway": 1.0, "hair": 1.0, "blink": True,
+    # mặc định thân đứng yên: chỉ tóc bay, mắt chớp, vạt áo/váy phất nhẹ
+    "breathing": 0.0, "sway": 0.0, "hair": 1.0, "cloth": 0.5, "blink": True,
     # khung xương kiểu game 2D: chuỗi JSON toạ độ khớp (tỉ lệ hộp nhân vật, chưa lật); "" = tự đoán
-    "rig": "", "head_motion": 1.0, "arm_motion": 1.0,
-    "rain": 0.4, "grain": 0.012, "camera_push": 0.035, "vignette": 0.25,
+    "rig": "", "head_motion": 0.0, "arm_motion": 0.0,
+    "rain": 0.4, "grain": 0.012, "camera_push": 0.0, "vignette": 0.25,
     # chỉnh màu toàn khung (sau khi ghép, trước chữ)
     "grade_saturation": 1.0, "grade_contrast": 1.0, "grade_tint": 0.0, "grade_brightness": 1.0,
     # chữ (giống video mẫu: "••", lời hiện dần, tên bài nhỏ)
@@ -112,6 +114,11 @@ def prepare_character(src: str | Path, cache_dir: str | Path) -> Path:
     rgba = np.dstack([bgr[y0:y1, x0:x1], (alpha[y0:y1, x0:x1] * 255).astype(np.uint8)])
     cv2.imwrite(str(out), rgba)
     return out
+
+
+def _smooth01(x, e0, e1):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def face_estimate(a: np.ndarray) -> tuple[float, float, float]:
@@ -312,12 +319,6 @@ class Renderer:
         fx, fy, hh = fxr * cw, fyr * ch, fsz * ch       # hh ~ chiều cao đầu
         yyg, xxg = np.mgrid[0:ch, 0:cw].astype(np.float32)
         self.gx, self.gy = xxg, yyg
-        dface = np.hypot((xxg - fx) / (hh * 0.36), (yyg - fy) / (hh * 0.48))
-        dist = np.hypot(xxg - fx, yyg - fy) / hh
-        hair = np.clip((dface - 1.0) / 0.5, 0, 1) * np.clip((2.4 - dist) / 0.8, 0, 1)
-        hair *= np.clip(0.3 + dist * 0.5, 0, 1)            # ngọn tóc lay nhiều hơn chân tóc
-        hair *= a > 0.05
-        self.hair_mask = cv2.GaussianBlur(hair.astype(np.float32), (0, 0), max(1.0, hh * 0.05)).astype(np.float32)
         self.foot_row = foot_row
         self.head_h = hh
         # chớp mắt: dải ngang quanh mắt, kéo mi trên xuống bằng remap
@@ -331,6 +332,22 @@ class Renderer:
             user = {k: [1 - v[0], v[1]] for k, v in user.items()}
         self.joints = {**auto, **user}
         self.rig = rig_mod.Rig(a, self.joints, hh, (fx, fy))
+        # tóc + váy/vạt áo: tách từ ảnh gốc (chưa chỉnh sáng)
+        J = {k: (v[0] * cw, v[1] * ch) for k, v in self.joints.items()}
+        hm = hair_mod.hair_mask(im[..., :3], a, (fx, fy), hh, J["neck"], J["hips"][1])
+        arm = np.zeros_like(hm)
+        for _side, w, along, on_face in self.rig.arms:
+            arm = np.maximum(arm, w * _smooth01(along, 0.15, 0.35))         # cánh tay (trừ phần vai) không phải tóc
+        hm *= 1 - arm
+        self.hair_mask = hair_mod.spread(hm, a, hh * 0.06)
+        # độ xa chân tóc: 0 ở đỉnh đầu → 1 ở ngọn (ngọn bay nhiều nhất)
+        crown = (fx, fy - 0.45 * hh)
+        self.hair_s = np.clip((np.hypot(xxg - crown[0], yyg - crown[1]) - 0.25 * hh) / (2.2 * hh), 0, 1).astype(np.float32)
+        rows = np.where(a.max(axis=1) > 0.3)[0]
+        bottom = float(min(rows.max() if len(rows) else ch - 1, foot_row))
+        cm = hair_mod.cloth_mask(im[..., :3], a, hh, J["hips"][1], bottom) * (1 - hm)
+        self.cloth_mask = hair_mod.spread(cm, a, hh * 0.05)
+        self.eyes = hair_mod.find_eyes(im[..., :3], a, (fx, fy), hh)
 
     # bóng đổ + phản chiếu trên mặt đường ướt
     def _ground_effects(self, c):
@@ -490,21 +507,49 @@ class Renderer:
     def _animate(self, t):
         c = self.c; hh = self.head_h
         amp = {"breathing": c["breathing"], "sway": c["sway"], "head": c["head_motion"], "arms": c["arm_motion"]}
-        mx, my, T = self.rig.map(t, amp)
         gx, gy = self.rig.gx, self.rig.gy
-        # tóc: gió nhẹ + quán tính (đầu quay thì ngọn tóc trễ lại)
-        gust = 0.55 + 0.45 * math.sin(2 * math.pi * t / 6.3) ** 2
-        w1 = 2 * math.pi * t / 2.4
-        hx = (np.sin(w1 + gy / hh * 1.3) + 0.4 * np.sin(2.3 * w1 + gy / hh * 3.1)) * 0.022 * hh * gust * c["hair"]
-        hy = np.sin(0.8 * w1 + gx / hh * 1.0) * 0.007 * hh * gust * c["hair"]
-        lag = T["hair_lag"] * (gy - self.joints["neck"][1] * self.rig.ch + 1.5 * hh) * 1.2 * c["hair"]
-        mx = mx - (hx + lag) * self.hair_mask
-        my = my - hy * self.hair_mask
+        if any(v > 0 for v in amp.values()):
+            mx, my, T = self.rig.map(t, amp)
+            lag = T["hair_lag"] * (gy - self.joints["neck"][1] * self.rig.ch + 1.5 * hh) * 1.2
+        else:
+            mx, my, lag = gx, gy, 0.0
+        tau = 2 * math.pi
+        # gió: lúc mạnh lúc nhẹ, thổi chéo một bên
+        gust = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(tau * t / 6.3)) * (0.7 + 0.3 * math.sin(tau * t / 2.7 + 0.8))
+        if c["hair"] > 0:
+            s = self.hair_s
+            w = tau * t / 2.2
+            # sóng chạy từ chân tóc ra ngọn, ngọn trễ pha và bay rộng nhất (như vật lý tóc trong game)
+            wave = (np.sin(w - 2.6 * s + gx / hh * 0.9) + 0.35 * np.sin(2.3 * w - 4.0 * s + gx / hh * 1.7))
+            dx = (0.9 * gust + 0.8 * wave) * (s ** 1.4) * 0.030 * hh * c["hair"]
+            dy = -np.abs(dx) * 0.25 + np.sin(0.7 * w - 2.0 * s) * (s ** 1.4) * 0.006 * hh * c["hair"]
+            mx = mx - (dx + lag) * self.hair_mask
+            my = my - dy * self.hair_mask
+        if c["cloth"] > 0:
+            w = tau * t / 1.9
+            cdx = (0.6 * gust + np.sin(w + gx / hh * 2.2) + 0.3 * np.sin(2.1 * w + gx / hh * 4.1)) * 0.018 * hh * c["cloth"]
+            cdy = np.sin(1.3 * w + gx / hh * 3.0) * 0.006 * hh * c["cloth"]
+            mx = mx - cdx * self.cloth_mask
+            my = my - cdy * self.cloth_mask
         if c["blink"]:
             k = rig_mod.blink_curve(t)
-            if k > 0.01:
+            if k > 0.01 and self.eyes:
+                my = np.array(my, np.float32, copy=True)
+                H, Wc = my.shape
+                for ex, ey, rw, rh in self.eyes:
+                    hw = rw * 2.1                              # con ngươi → cả khoé mắt
+                    top, low = ey - rh * 1.35, ey + rh * 1.05
+                    y0, y1 = int(max(0, top - 1.0 * (low - top))), int(min(H, low + 2))
+                    x0, x1 = int(max(0, ex - hw * 1.3)), int(min(Wc, ex + hw * 1.3))
+                    if y1 <= y0 or x1 <= x0:
+                        continue
+                    ys = gy[y0:y1, x0:x1]
+                    tgt = hair_mod.blink_rows(ys, top, low, k)
+                    wx = np.clip(1.3 - np.abs(gx[y0:y1, x0:x1] - ex) / hw, 0, 1) ** 0.7   # khép cong ở hai khoé
+                    my[y0:y1, x0:x1] += (tgt - ys) * np.minimum(1.0, wx)
+            elif k > 0.01:
                 my = my - self.eye_mask * k * hh * 0.05
-        return cv2.remap(self.char, mx, my.astype(np.float32), cv2.INTER_LINEAR,
+        return cv2.remap(self.char, np.asarray(mx, np.float32), np.asarray(my, np.float32), cv2.INTER_LINEAR,
                          borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
     def frame(self, t: float, total: float | None = None) -> np.ndarray:
