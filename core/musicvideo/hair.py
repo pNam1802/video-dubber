@@ -68,7 +68,7 @@ def cloth_mask(rgb, a, hh, hips_y, bottom_y) -> np.ndarray:
     skin = _smooth(lab[..., 1] - 128, 3, 8) * _smooth(lab[..., 0], 120, 160)
     yy = np.mgrid[0:ch, 0:cw][0].astype(np.float32)
     s = np.clip((yy - hips_y - 0.15 * hh) / max(1.0, bottom_y - hips_y - 0.15 * hh), 0, 1)
-    m = (a > 0.4) * (1 - skin) * s ** 1.6
+    m = (a > 0.4) * (1 - skin) * np.sqrt(s)                        # bay rõ ngay từ dưới eo, gấu bay nhiều nhất
     m = cv2.morphologyEx(m.astype(np.float32), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cv2.GaussianBlur(m, (0, 0), max(1.0, hh * 0.04)).astype(np.float32)
 
@@ -111,3 +111,26 @@ def blink_rows(y: np.ndarray, top: float, low: float, k: float) -> np.ndarray:
     b = (y >= L) & (y <= C)
     out[b] = T + (y[b] - L) * (C - T) / max(1e-3, C - L)
     return out
+
+
+def bangs_mask(rgb, a, face, hh, eyes) -> tuple[np.ndarray, np.ndarray]:
+    """Tóc mái: tóc trong khung mặt, từ chân tóc trán xuống tới ngay trên mắt.
+    Trả (mặt nạ, độ xa chân tóc 0..1). Dừng trên mi mắt để chớp mắt/mắt không bị kéo méo."""
+    ch, cw = a.shape
+    fx, fy = face
+    lab = cv2.cvtColor(np.clip(rgb, 0, 255).astype(np.uint8), cv2.COLOR_RGB2LAB).astype(np.float32)
+    ref = hair_color_ref(rgb, a, face, hh)
+    d = np.sqrt(((lab[..., 1] - ref[1]) * 1.6) ** 2 + ((lab[..., 2] - ref[2]) * 1.6) ** 2 + ((lab[..., 0] - ref[0]) * 0.2) ** 2)
+    col = _smooth(d, 26, 12) * (1 - _smooth(lab[..., 1] - 128, 4, 9))
+    yy, xx = np.mgrid[0:ch, 0:cw].astype(np.float32)
+    root = fy - 0.55 * hh                                     # chân tóc mái (đỉnh trán)
+    tip = min([ey - rh * 1.6 for _x, ey, _w, rh in eyes], default=fy - 0.08 * hh)
+    tip = max(tip, root + 0.2 * hh)
+    inside = _smooth(np.hypot((xx - fx) / (0.48 * hh), (yy - fy) / (0.62 * hh)), 1.15, 0.9)
+    band = _smooth(yy, root - 0.05 * hh, root + 0.08 * hh) * _smooth(yy, tip + 0.04 * hh, tip - 0.06 * hh)
+    m = col * inside * band * (a > 0.4)
+    for ex, ey, rw, rh in eyes:                               # chừa hẳn vùng mắt
+        m *= 1 - _smooth(np.hypot((xx - ex) / (rw * 2.6), (yy - ey) / (rh * 2.4)), 1.2, 0.9)
+    m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.0, hh * 0.02))
+    s_ = np.clip((yy - root) / max(1.0, tip - root), 0, 1).astype(np.float32)
+    return m, s_
