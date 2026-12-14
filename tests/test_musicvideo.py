@@ -163,3 +163,15 @@ def test_find_light_and_defringe():
     rgb2, a2 = defringe(rgb, a, 2.0)
     edge = (a2 > 0.3) & (a2 < 0.99)
     assert rgb2[edge].mean() < 150                                             # mép không còn trắng
+
+
+def test_bangs_mask_stops_above_eyes():
+    from core.musicvideo.hair import bangs_mask
+
+    a = np.ones((400, 400), np.float32)
+    rgb = np.full((400, 400, 3), 200, np.float32)                 # tóc xám nhạt khắp nơi
+    eyes = [(160.0, 200.0, 12.0, 8.0), (240.0, 200.0, 12.0, 8.0)]
+    m, s = bangs_mask(rgb, a, (200.0, 210.0), 200.0, eyes)
+    assert m[200, 160] < 0.05 and m[200, 240] < 0.05            # mắt đứng yên
+    assert m[130, 200] > 0.3                                      # trán có tóc mái
+    assert s[100, 200] < s[160, 200]                              # ngọn (gần mắt) xa chân tóc hơn

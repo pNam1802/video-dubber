@@ -49,7 +49,7 @@ DEFAULTS: dict = {
     # mặc định thân đứng yên: chỉ tóc bay, mắt chớp, vạt áo/váy phất nhẹ
     "breathing": 0.0, "sway": 0.0, "hair": 1.0, "cloth": 0.5, "blink": True,
     # tóc đung đưa qua lại theo gió (con lắc, ngọn trễ pha) — kiểu tóc dài nhân vật MMD
-    "hair_swing": 0.0,
+    "hair_swing": 0.0, "bangs": 0.0,
     # nhân vật phát sáng nhẹ trên nền tối: quầng sáng mờ quanh người
     "char_glow": 0.0,
     # nguồn sáng chính trên nền (đèn pha, đèn đường): tự dò vị trí + màu, chiếu ngược lên nhân vật
@@ -411,8 +411,9 @@ class Renderer:
         rows = np.where(a.max(axis=1) > 0.3)[0]
         bottom = float(min(rows.max() if len(rows) else ch - 1, foot_row))
         cm = hair_mod.cloth_mask(im[..., :3], a, hh, J["hips"][1], bottom) * (1 - hm)
-        self.cloth_mask = hair_mod.spread(cm, a, hh * 0.05)
+        self.cloth_mask = hair_mod.spread(cm, a, hh * (0.03 + 0.04 * c["cloth"]))
         self.eyes = hair_mod.find_eyes(im[..., :3], a, (fx, fy), hh)
+        self.bangs_mask, self.bangs_s = hair_mod.bangs_mask(im[..., :3], a, (fx, fy), hh, self.eyes)
         self.glow = None
         if c["char_glow"] > 0:
             layer = np.zeros((H, W, 3), np.float32)
@@ -609,6 +610,13 @@ class Renderer:
             sdx = swing * (s_ ** 1.25) * 0.055 * hh * c["hair_swing"]
             mx = mx - sdx * self.hair_mask
             my = my + np.abs(sdx) * 0.12 * self.hair_mask      # ngọn nhích lên khi văng ra
+        if c["bangs"] > 0:
+            # tóc mái: gốc ở trán đứng yên, ngọn (trên mắt) lắc ngang nhẹ theo cùng cơn gió
+            bs = self.bangs_s
+            bw = (np.sin(tau * t / 2.6 - 1.2 * bs + gx / hh * 2.0) + 0.4 * np.sin(tau * t / 1.3 - 2.0 * bs + gx / hh * 3.5))
+            bdx = (0.5 * gust + bw) * (bs ** 1.5) * 0.020 * hh * c["bangs"]
+            mx = mx - bdx * self.bangs_mask
+            my = my + np.abs(bdx) * 0.15 * self.bangs_mask
         if c["cloth"] > 0:
             w = tau * t / 1.9
             cdx = (0.6 * gust + np.sin(w + gx / hh * 2.2) + 0.3 * np.sin(2.1 * w + gx / hh * 4.1)) * 0.018 * hh * c["cloth"]
