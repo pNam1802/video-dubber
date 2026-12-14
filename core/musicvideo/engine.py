@@ -22,6 +22,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from . import rig as rig_mod
+
 FONT_DIR = Path(__file__).resolve().parent.parent / "fonts"
 FONT_BOLD = FONT_DIR / "BeVietnamPro-Bold.ttf"
 FONT_SEMI = FONT_DIR / "BeVietnamPro-SemiBold.ttf"
@@ -44,6 +46,8 @@ DEFAULTS: dict = {
     "shadow": 0.65, "cast_shadow": 0.35, "reflection": 0.28,
     # chuyển động / không khí
     "breathing": 1.0, "sway": 1.0, "hair": 1.0, "blink": True,
+    # khung xương kiểu game 2D: chuỗi JSON toạ độ khớp (tỉ lệ hộp nhân vật, chưa lật); "" = tự đoán
+    "rig": "", "head_motion": 1.0, "arm_motion": 1.0,
     "rain": 0.4, "grain": 0.012, "camera_push": 0.035, "vignette": 0.25,
     # chỉnh màu toàn khung (sau khi ghép, trước chữ)
     "grade_saturation": 1.0, "grade_contrast": 1.0, "grade_tint": 0.0, "grade_brightness": 1.0,
@@ -320,6 +324,13 @@ class Renderer:
         ey = fy - hh * 0.10
         self.eye_mask = (np.exp(-((yyg - ey) / (hh * 0.05)) ** 2) *
                          np.exp(-((xxg - fx) / (hh * 0.30)) ** 2)).astype(np.float32)
+        # khung xương: khớp tự đoán, khớp nào user đã đặt thì lấy của user (toạ độ ảnh gốc → lật nếu cần)
+        auto = rig_mod.estimate(a, (fx / cw, fy / ch, hh / ch))
+        user = rig_mod.parse(c["rig"])
+        if c["flip"]:
+            user = {k: [1 - v[0], v[1]] for k, v in user.items()}
+        self.joints = {**auto, **user}
+        self.rig = rig_mod.Rig(a, self.joints, hh, (fx, fy))
 
     # bóng đổ + phản chiếu trên mặt đường ướt
     def _ground_effects(self, c):
@@ -477,25 +488,24 @@ class Renderer:
 
     # ── chuyển động nhân vật, chân giữ nguyên chỗ ──
     def _animate(self, t):
-        c = self.c; ch = self.char.shape[0]
-        gx, gy = self.gx, self.gy
-        fr = float(self.foot_row)
-        h = np.clip((fr - gy) / max(1.0, fr), 0, 1)               # 0 ở chân, 1 ở đỉnh đầu
-        br = 0.0035 * c["breathing"] * math.sin(2 * math.pi * t / 4.0)
-        sway = 0.004 * c["sway"] * ch * (math.sin(2 * math.pi * t / 7.0) + 0.3 * math.sin(2 * math.pi * t / 3.1))
+        c = self.c; hh = self.head_h
+        amp = {"breathing": c["breathing"], "sway": c["sway"], "head": c["head_motion"], "arms": c["arm_motion"]}
+        mx, my, T = self.rig.map(t, amp)
+        gx, gy = self.rig.gx, self.rig.gy
+        # tóc: gió nhẹ + quán tính (đầu quay thì ngọn tóc trễ lại)
         gust = 0.55 + 0.45 * math.sin(2 * math.pi * t / 6.3) ** 2
         w1 = 2 * math.pi * t / 2.4
-        hx = (np.sin(w1 + gy / ch * 9.0) + 0.4 * np.sin(2.3 * w1 + gy / ch * 21.0)) * 0.0045 * ch * gust * c["hair"]
-        hy = np.sin(0.8 * w1 + gx / ch * 7.0) * 0.0015 * ch * gust * c["hair"]
-        mx = gx - sway * h ** 2 - hx * self.hair_mask
-        my = gy + (fr - gy) * br * h - hy * self.hair_mask
+        hx = (np.sin(w1 + gy / hh * 1.3) + 0.4 * np.sin(2.3 * w1 + gy / hh * 3.1)) * 0.022 * hh * gust * c["hair"]
+        hy = np.sin(0.8 * w1 + gx / hh * 1.0) * 0.007 * hh * gust * c["hair"]
+        lag = T["hair_lag"] * (gy - self.joints["neck"][1] * self.rig.ch + 1.5 * hh) * 1.2 * c["hair"]
+        mx = mx - (hx + lag) * self.hair_mask
+        my = my - hy * self.hair_mask
         if c["blink"]:
-            period = 4.3; u = (t % period) / period
-            k = math.exp(-((u - 0.5) / 0.012) ** 2)               # chớp ~0,1 s mỗi 4,3 s
-            if k > 0.02:
-                my = my - self.eye_mask * k * self.head_h * 0.05
-        return cv2.remap(self.char, mx.astype(np.float32), my.astype(np.float32),
-                         cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+            k = rig_mod.blink_curve(t)
+            if k > 0.01:
+                my = my - self.eye_mask * k * hh * 0.05
+        return cv2.remap(self.char, mx, my.astype(np.float32), cv2.INTER_LINEAR,
+                         borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
     def frame(self, t: float, total: float | None = None) -> np.ndarray:
         c = self.c; L = self._layout; W, H = self.W, self.H

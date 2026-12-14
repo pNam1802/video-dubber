@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import math
 
 import cv2
 import numpy as np
@@ -103,3 +104,27 @@ def test_grade_desaturates(tmp_path):
            "vignette": 0, "grade_saturation": 0.0}
     f = Renderer(cfg, tmp_path / "cache").frame(1.0).astype(int)
     assert np.abs(f[10, 10, 0] - f[10, 10, 2]) <= 2         # nền nâu thành xám
+
+
+def test_rig_moves_head_keeps_feet():
+    from core.musicvideo.rig import Rig, blink_curve
+
+    a = np.zeros((400, 200), np.float32)
+    cv2.circle(a, (100, 40), 30, 1.0, -1)
+    a[70:400, 30:170] = 1.0
+    joints = {"neck": [0.5, 0.19], "hips": [0.5, 0.55], "shoulder_l": [0.25, 0.22], "elbow_l": [0.2, 0.38],
+              "hand_l": [0.2, 0.52], "shoulder_r": [0.75, 0.22], "elbow_r": [0.8, 0.38], "hand_r": [0.8, 0.52]}
+    rig = Rig(a, joints, 60.0, (100.0, 40.0))
+    amp = {"breathing": 1.0, "sway": 1.0, "head": 1.0, "arms": 1.0}
+    moved = []
+    for t in (0.7, 1.9, 3.1):
+        mx, my, _ = rig.map(t, amp)
+        assert abs(mx[395, 100] - 100) < 0.05 and abs(my[395, 100] - 395) < 0.05   # chân đứng yên
+        moved.append(math.hypot(mx[20, 100] - 100, my[20, 100] - 20))
+    assert max(moved) > 0.5                                                     # đỉnh đầu có chuyển động
+    ks = [blink_curve(t / 30) for t in range(30 * 20)]
+    assert max(ks) == 1.0 and sum(k > 0.5 for k in ks) < 0.1 * len(ks)          # có chớp, nhưng ít khi nhắm
+
+
+def test_rig_guess_api_admin_only(as_user):
+    assert as_user.get("/api/musicvideo/rig/x.png").status_code == 403
