@@ -172,6 +172,33 @@ def cutout(name: str):
     return send_from_directory(png.parent, png.name, max_age=3600)
 
 
+@bp.get("/api/musicvideo/rig/<name>")
+@require_admin
+def rig_guess(name: str):
+    """Khớp xương tự đoán (tỉ lệ hộp nhân vật, chưa lật) để khung kéo-thả vẽ khi chưa đặt tay.
+    ?fx=&fy=&fs= = vị trí mặt user đã đặt; thiếu thì tự đoán mặt."""
+    import cv2
+    from core.musicvideo import prepare_character
+    from core.musicvideo.engine import face_estimate
+    from core.musicvideo.rig import estimate
+
+    p = _asset(name)
+    if _kind(p.name) != "image":
+        abort(404)
+    try:
+        png = prepare_character(p, CACHE)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    a = cv2.imread(str(png), cv2.IMREAD_UNCHANGED)[..., 3].astype("float32") / 255
+    try:
+        face = (float(request.args["fx"]), float(request.args["fy"]), float(request.args["fs"]))
+        if face[1] < 0:
+            raise ValueError
+    except (KeyError, ValueError):
+        face = face_estimate(a)
+    return jsonify({"face": list(face), "joints": estimate(a, face)})
+
+
 # ── Dự án ────────────────────────────────────────────────────
 @bp.get("/api/musicvideo/project")
 @require_admin
