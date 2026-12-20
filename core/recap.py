@@ -286,15 +286,17 @@ def sparkle(img, seed: int = 0):
     return ImageChops.screen(img, light)
 
 
-def compose_frame(panel: bytes, path: Path, seed: int = 0) -> None:
-    """Khung dọc ở giữa, hai bên là chính ảnh đó phủ kín, mờ và tối."""
+def compose_frame(panel: bytes, path: Path, seed: int = 0, size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> None:
+    """Khung dọc ở giữa, hai bên là chính ảnh đó phủ kín, mờ và tối. Khung 9:16 (Shorts) thì ảnh
+    phủ kín bề ngang, nền mờ nằm trên/dưới."""
+    width, height = size
     from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
     img = grade(Image.open(io.BytesIO(panel)).convert("RGB"), seed)
-    frame = ImageOps.fit(img, (FRAME_W, FRAME_H)).filter(ImageFilter.GaussianBlur(BLUR_RADIUS))
+    frame = ImageOps.fit(img, (width, height)).filter(ImageFilter.GaussianBlur(BLUR_RADIUS))
     frame = ImageEnhance.Brightness(frame).enhance(BACKGROUND_DIM)
-    front = ImageOps.contain(img, (FRAME_W, FRAME_H))
-    frame.paste(front, ((FRAME_W - front.width) // 2, (FRAME_H - front.height) // 2))
+    front = ImageOps.contain(img, (width, height))
+    frame.paste(front, ((width - front.width) // 2, (height - front.height) // 2))
     frame.save(path)
 
 
@@ -303,28 +305,30 @@ def clip_frames(slides: List[Slide]) -> List[int]:
     return [max(1, round(end * FPS) - round(start * FPS)) for _, start, end in slides]
 
 
-def zoom_filter(frames: int) -> str:
+def zoom_filter(frames: int, size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> str:
+    width, height = size
     # Phóng to gấp đôi trước khi zoompan để zoom chậm không bị giật từng pixel.
     step = (ZOOM_TO - 1) / max(1, frames - 1)
-    return (f"scale={FRAME_W * 2}:{FRAME_H * 2},"
+    return (f"scale={width * 2}:{height * 2},"
             f"zoompan=z='1+{step:.6f}*on':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-            f":s={FRAME_W}x{FRAME_H}:fps={FPS},format=yuv420p")
+            f":s={width}x{height}:fps={FPS},format=yuv420p")
 
 
-def encode_clip(frame: Path, frames: int, output: Path) -> None:
+def encode_clip(frame: Path, frames: int, output: Path, size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> None:
     run_command(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(frame), "-vf", zoom_filter(frames), "-frames:v", str(frames),
+        ["ffmpeg", "-v", "error", "-y", "-i", str(frame), "-vf", zoom_filter(frames, size), "-frames:v", str(frames),
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-threads", "2", "-r", str(FPS), str(output)],
         timeout=300, error_message="Không dựng được đoạn video từ ảnh minh hoạ.",
     )
 
 
-def make_video(frames_png: List[Path], slides: List[Slide], audio: Path, output: Path, work_dir: Path) -> None:
+def make_video(frames_png: List[Path], slides: List[Slide], audio: Path, output: Path, work_dir: Path,
+               size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> None:
     """Mỗi ảnh một đoạn zoom chậm, nối lại (không mã hoá lại) rồi ghép giọng đọc."""
     counts = clip_frames(slides)
     clips = [work_dir / f"clip_{k:03d}.mp4" for k in range(len(slides))]
     with ThreadPoolExecutor(ENCODE_WORKERS) as pool:
-        list(pool.map(lambda k: encode_clip(frames_png[slides[k][0]], counts[k], clips[k]), range(len(slides))))
+        list(pool.map(lambda k: encode_clip(frames_png[slides[k][0]], counts[k], clips[k], size), range(len(slides))))
     listing = work_dir / "clips.txt"
     listing.write_text("".join(f"file '{clip.resolve().as_posix()}'\n" for clip in clips), encoding="utf-8")
     run_command(
@@ -337,7 +341,7 @@ def make_video(frames_png: List[Path], slides: List[Slide], audio: Path, output:
 
 def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path, output: Path, work_dir: Path,
            progress=lambda percent, message: None, style: str = DEFAULT_CHARACTER_STYLE,
-           pacing: str = "steady") -> dict:
+           pacing: str = "steady", size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> dict:
     """Toàn bộ chế độ recap. Trả về thời gian từng bước (giây)."""
     import time
 
@@ -356,8 +360,8 @@ def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path
     frames_png = []
     for i, png in enumerate(drawn):
         path = work_dir / f"frame_{i:03d}.png"
-        compose_frame(png, path, seed=i)
+        compose_frame(png, path, seed=i, size=size)
         frames_png.append(path)
-    make_video(frames_png, slides, audio, output, work_dir)
+    make_video(frames_png, slides, audio, output, work_dir, size)
     return {"image_prompts": round(t1 - t0, 2), "images": round(t2 - t1, 2),
             "slideshow": round(time.time() - t2, 2)}
