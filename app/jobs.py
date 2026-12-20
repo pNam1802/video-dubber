@@ -385,6 +385,21 @@ def run_job_phase2(flask_app: Flask, job_id: int, video_path: Path, config: Dubb
 
 def run_script_job(flask_app: Flask, job_id: int, config: DubbingConfig) -> None:
     """Đọc kịch bản (đã lưu thành transcript lúc tạo job) thành mp3 + SRT."""
+    try:
+        _run_script_job(flask_app, job_id, config)
+    finally:
+        _drop_script_music(config)
+
+
+def _drop_script_music(config: DubbingConfig) -> None:
+    """Nhạc nền người dùng tự tải lên chỉ dùng cho một job: xong (hay hỏng) là xoá."""
+    from config.settings import SCRIPT_MUSIC_DIR
+
+    if config.background_music and Path(config.background_music).parent == SCRIPT_MUSIC_DIR:
+        Path(config.background_music).unlink(missing_ok=True)
+
+
+def _run_script_job(flask_app: Flask, job_id: int, config: DubbingConfig) -> None:
     with flask_app.app_context():
         job = db.session.get(Job, job_id)
         if job is None or job.status == JobStatus.CANCELLED:

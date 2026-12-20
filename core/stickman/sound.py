@@ -75,9 +75,9 @@ def speech_activity(voice: np.ndarray) -> Tuple[np.ndarray, float, float]:
     return act, ref, peak
 
 
-def _music_loop(n: int) -> np.ndarray:
+def _music_loop(n: int, path: Path = MUSIC) -> np.ndarray:
     """Nhạc nền dài n mẫu, RMS = 1, nối vòng có chồng mép."""
-    music = decode(MUSIC)
+    music = decode(path)
     music /= float(np.sqrt(np.mean(music ** 2))) or 1.0
     xf = int(MUSIC_XFADE * SR)
     if len(music) <= 2 * xf:
@@ -89,9 +89,9 @@ def _music_loop(n: int) -> np.ndarray:
 
 
 def mix(voice_path: Path, cues: List[Tuple[float, str]], total: float | None, output: Path,
-        mode: str = "full") -> dict:
+        mode: str = "full", music: Path | None = None) -> dict:
     """Giọng + hiệu ứng (+ nhạc) -> wav dài total giây (None = dài bằng giọng đọc).
-    cues: [(giây, tên hiệu ứng)]."""
+    cues: [(giây, tên hiệu ứng)]. music: file nhạc nền khác bản mặc định MUSIC."""
     voice = decode(voice_path)
     n = len(voice) if total is None else int(total * SR)
     out = np.zeros(n, np.float32)
@@ -123,7 +123,7 @@ def mix(voice_path: Path, cues: List[Tuple[float, str]], total: float | None, ou
         fi, fo = min(n, int(FADE_IN * SR)), min(n, int(FADE_OUT * SR))
         gain[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)
         gain[n - fo:] *= np.linspace(1, 0, fo, dtype=np.float32)
-        out += _music_loop(n) * gain
+        out += _music_loop(n, Path(music) if music else MUSIC) * gain
 
     top = float(np.abs(out).max()) if n else 0.0
     if top > 0.97:

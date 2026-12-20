@@ -86,6 +86,7 @@ class DubbingConfig:
     # "Đọc kịch bản" bằng giọng tự thu: {"<số thứ tự đoạn>": đường dẫn bản thu} thay cho TTS.
     recorded_paragraphs: Optional[dict] = None
     # Video giải thích: "720p" | "1080p", và nhạc nền (đường dẫn file trên volume, None = không nhạc).
+    # Kiểu khác bật script_music thì đây là bài người dùng tự tải lên (None = bản có sẵn).
     explainer_quality: str = "720p"
     background_music: Optional[str] = None
     original_volume: float = 0.0            # 0.0 – 1.0
@@ -508,7 +509,8 @@ class DubbingPipeline:
         sound = audio
         if shorts.wants_music(self.config.script_images, self.config.script_music):
             try:
-                sound = shorts.add_music(audio, work_dir / "voice_music.wav")
+                # background_music ở đây là bài người dùng tự tải lên (Video giải thích không qua nhánh này).
+                sound = shorts.add_music(audio, work_dir / "voice_music.wav", self.config.background_music)
             except Exception as exc:  # thiếu nhạc vẫn ra được video, chỉ ghi lại
                 print(f"[Nhạc nền] Không trộn được nhạc nền ({exc}), dùng giọng đọc trơn.")
         try:

@@ -32,7 +32,11 @@ from config.settings import (
     TTS_VOICES,
     OPENAI_API_KEY,
     PIXABAY_API_KEY,
+    MUSIC_SUGGEST_CACHE_DIR,
     OPENAI_MODEL,
+    SCRIPT_MUSIC_DIR,
+    SCRIPT_MUSIC_EXTENSIONS,
+    SCRIPT_MUSIC_MAX_MB,
     UPLOAD_DIR,
     VOICE_SAMPLE_LANGUAGES,
     tts_engine_supports,
@@ -41,7 +45,7 @@ from core.pipeline import DubbingConfig
 from core.script_images import MODES as SCRIPT_IMAGE_MODES
 from core.script_images import RECAP_CHARACTER_STYLES, RECAP_PACINGS, STICKMAN_SOUNDS
 from core.script_reader import split_script
-from core.shorts import ASPECTS
+from core.shorts import ASPECTS, wants_music
 from core.transcriber import Segment
 from core.translator import get_translator
 from core.translator.llm_common import TRANSLATION_STYLES
@@ -280,10 +284,20 @@ def create_script_job():
     recap_style = _pick("recap_style", set(RECAP_CHARACTER_STYLES), RECAP_CHARACTER_STYLES[0])
     recap_pacing = _pick("recap_pacing", set(RECAP_PACINGS), RECAP_PACINGS[0])
     stickman_sound = _pick("stickman_sound", set(STICKMAN_SOUNDS), STICKMAN_SOUNDS[0])
-    # Khung dọc 9:16 cho YouTube Shorts và nhạc nền tự động (core/shorts.py). Client cũ không gửi
-    # "music" thì giữ như trước: không nhạc.
+    # Khung dọc 9:16 cho YouTube Shorts và nhạc nền (core/shorts.py): "auto" bản có sẵn, "mine" bài
+    # người dùng tự tải lên. Client cũ không gửi "music" thì giữ như trước: không nhạc.
     video_aspect = _pick("aspect", set(ASPECTS), ASPECTS[0])
-    script_music = request.form.get("music") == "auto"
+    music_choice = _pick("music", {"auto", "mine", "off"}, "off")
+    script_music = music_choice in ("auto", "mine")
+    own_music = music_choice == "mine" and wants_music(script_images, True)
+    if own_music:
+        upload = request.files.get("music_file")
+        if upload is None or not upload.filename:
+            return jsonify({"error": "Hãy chọn file nhạc nền của bạn, hoặc chọn nhạc có sẵn."}), 400
+        if request.form.get("music_rights") != "1":
+            return jsonify({"error": "Hãy xác nhận bạn có quyền dùng bản nhạc này."}), 400
+        if Path(upload.filename).suffix.lower() not in SCRIPT_MUSIC_EXTENSIONS:
+            return jsonify({"error": "File nhạc phải là mp3, wav, ogg, m4a, aac, flac hoặc opus."}), 400
     tts_engine = _pick("tts_engine", ALLOWED_TTS_ENGINES, "edge-tts")
     tts_voice = _pick("tts_voice", set(TTS_VOICES[tts_engine]), "female")
     if not tts_engine_supports(tts_engine, language):
@@ -302,6 +316,13 @@ def create_script_job():
     quota = check_quota(current_user)
     if not quota.allowed:
         return jsonify({"error": quota.reason, "code": 429, "quota": quota.kind}), 429
+
+    if own_music:
+        # Lưu sau khi đã qua hạn mức để không để lại file rác; job xong thì app/jobs.py xoá.
+        try:
+            background_music = save_script_music(request.files["music_file"])
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
 
     job = Job(
         user_id=current_user.id,
@@ -339,6 +360,49 @@ def create_script_job():
                            video_aspect=video_aspect, script_music=script_music)
     start_script_job(current_app._get_current_object(), job.id, config)
     return jsonify({"job_id": job.id}), 202
+
+
+def save_script_music(upload) -> str:
+    """Lưu file nhạc người dùng tải lên vào volume, kiểm tra đúng là âm thanh đọc được."""
+    from core.recorded_voice import duration
+
+    SCRIPT_MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+    path = SCRIPT_MUSIC_DIR / f"{uuid.uuid4().hex}{Path(upload.filename).suffix.lower()}"
+    upload.save(path)
+    try:
+        if path.stat().st_size > SCRIPT_MUSIC_MAX_MB * 1024 * 1024:
+            raise ValueError(f"File nhạc lớn quá {SCRIPT_MUSIC_MAX_MB} MB.")
+        try:
+            seconds = duration(path)
+        except Exception:
+            raise ValueError("Không đọc được file nhạc này — hãy thử file mp3 khác.") from None
+        if seconds < 5:
+            raise ValueError("File nhạc ngắn quá (dưới 5 giây).")
+    except ValueError:
+        path.unlink(missing_ok=True)
+        raise
+    commit_volume()  # container dựng video đọc file này qua volume
+    return str(path)
+
+
+@bp.post("/music/suggest")
+@login_required
+@limiter.limit("30 per hour")
+def suggest_music():
+    """Gợi ý nhạc nền miễn phí bản quyền (CC BY/CC0) hợp kịch bản, để người dùng nghe thử rồi tự tải."""
+    from core.music_suggest import MOODS, MusicLibrary, MusicSuggestError, mood_options, suggest
+
+    text = (request.form.get("script") or "").strip()
+    mood = (request.form.get("mood") or "").strip() or None
+    if mood is not None and mood not in MOODS:
+        return jsonify({"error": "Không có tâm trạng nhạc này."}), 400
+    if mood is None and not text:
+        return jsonify({"error": "Hãy dán kịch bản trước để gợi ý nhạc hợp nội dung."}), 400
+    try:
+        result = suggest(text, MusicLibrary(MUSIC_SUGGEST_CACHE_DIR), mood)
+    except MusicSuggestError as exc:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({**result, "options": mood_options()})
 
 
 @bp.get("/jobs")
