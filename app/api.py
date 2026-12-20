@@ -41,6 +41,7 @@ from core.pipeline import DubbingConfig
 from core.script_images import MODES as SCRIPT_IMAGE_MODES
 from core.script_images import RECAP_CHARACTER_STYLES, RECAP_PACINGS, STICKMAN_SOUNDS
 from core.script_reader import split_script
+from core.shorts import ASPECTS
 from core.transcriber import Segment
 from core.translator import get_translator
 from core.translator.llm_common import TRANSLATION_STYLES
@@ -279,6 +280,10 @@ def create_script_job():
     recap_style = _pick("recap_style", set(RECAP_CHARACTER_STYLES), RECAP_CHARACTER_STYLES[0])
     recap_pacing = _pick("recap_pacing", set(RECAP_PACINGS), RECAP_PACINGS[0])
     stickman_sound = _pick("stickman_sound", set(STICKMAN_SOUNDS), STICKMAN_SOUNDS[0])
+    # Khung dọc 9:16 cho YouTube Shorts và nhạc nền tự động (core/shorts.py). Client cũ không gửi
+    # "music" thì giữ như trước: không nhạc.
+    video_aspect = _pick("aspect", set(ASPECTS), ASPECTS[0])
+    script_music = request.form.get("music") == "auto"
     tts_engine = _pick("tts_engine", ALLOWED_TTS_ENGINES, "edge-tts")
     tts_voice = _pick("tts_voice", set(TTS_VOICES[tts_engine]), "female")
     if not tts_engine_supports(tts_engine, language):
@@ -330,7 +335,8 @@ def create_script_job():
                            target_language=language, subtitle_mode="target", script_images=script_images,
                            recap_style=recap_style, recap_pacing=recap_pacing, explainer_board=explainer_board,
                            recorded_paragraphs=recorded, explainer_quality=explainer_quality,
-                           background_music=background_music, stickman_sound=stickman_sound)
+                           background_music=background_music, stickman_sound=stickman_sound,
+                           video_aspect=video_aspect, script_music=script_music)
     start_script_job(current_app._get_current_object(), job.id, config)
     return jsonify({"job_id": job.id}), 202
 

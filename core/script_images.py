@@ -312,13 +312,44 @@ def illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: 
                recap_style: str = RECAP_CHARACTER_STYLES[0], recap_pacing: str = RECAP_PACINGS[0],
                explainer_board: list | None = None,
                explainer_quality: str = "720p", background_music: str | None = None,
-               stickman_sound: str = "full") -> dict:
-    """Toàn bộ bước ảnh minh hoạ. Trả về thời gian từng bước (giây)."""
+               stickman_sound: str = "full", aspect: str = "16:9") -> dict:
+    """Toàn bộ bước ảnh minh hoạ. Trả về thời gian từng bước (giây).
+    aspect "9:16" (YouTube Shorts): kiểu nào tự dựng được khổ dọc thì dựng thẳng,
+    còn lại dựng 16:9 rồi đặt vào giữa khung dọc (core/shorts.py)."""
+    import time
+
+    from core import shorts
+
+    kwargs = dict(recap_style=recap_style, recap_pacing=recap_pacing, explainer_board=explainer_board,
+                  explainer_quality=explainer_quality, background_music=background_music,
+                  stickman_sound=stickman_sound)
+    if aspect != "9:16":
+        return _illustrate(sentences, timings, audio, output, work_dir, mode, progress, **kwargs)
+    if mode in shorts.NATIVE_VERTICAL:
+        return _illustrate(sentences, timings, audio, output, work_dir, mode, progress, size=shorts.SHORTS_SIZE,
+                           **kwargs)
+    wide = output.with_name(f"{output.stem}_wide{output.suffix}")
+    try:
+        steps = _illustrate(sentences, timings, audio, wide, work_dir, mode, progress, **kwargs)
+        t0 = time.time()
+        progress(97, "Đang chuyển sang khung dọc 9:16...")
+        shorts.to_vertical(wide, output)
+    finally:
+        wide.unlink(missing_ok=True)
+    return {**steps, "vertical": round(time.time() - t0, 2)}
+
+
+def _illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: Path, output: Path,
+                work_dir: Path, mode: str, progress, recap_style: str, recap_pacing: str,
+                explainer_board: list | None, explainer_quality: str, background_music: str | None,
+                stickman_sound: str, size: Tuple[int, int] | None = None) -> dict:
     import time
 
     from core import image_client
 
     t0 = time.time()
+    # size chỉ đặt cho kiểu dựng thẳng được khổ dọc (shorts.NATIVE_VERTICAL).
+    frame = {"size": size} if size else {}
     progress(75, "Đang đọc hiểu kịch bản để dựng cảnh minh hoạ...")
     if mode == "explainer":
         from core import explainer
@@ -332,12 +363,12 @@ def illustrate(sentences: List[str], timings: List[Tuple[float, float]], audio: 
     if mode == "stock":
         from core import stock_footage
 
-        return stock_footage.render(sentences, timings, audio, output, work_dir, progress)
+        return stock_footage.render(sentences, timings, audio, output, work_dir, progress, **frame)
     if mode == "recap":
         from core import recap
 
         return recap.render(sentences, timings, audio, output, work_dir, progress, style=recap_style,
-                            pacing=recap_pacing)
+                            pacing=recap_pacing, **frame)
     if mode == "manga":
         from core import manga
 

@@ -88,10 +88,12 @@ def _music_loop(n: int) -> np.ndarray:
     return np.resize(body, n) if n > len(body) else body[:n].copy()
 
 
-def mix(voice_path: Path, cues: List[Tuple[float, str]], total: float, output: Path, mode: str = "full") -> dict:
-    """Giọng + hiệu ứng (+ nhạc) -> wav dài total giây. cues: [(giây, tên hiệu ứng)]."""
+def mix(voice_path: Path, cues: List[Tuple[float, str]], total: float | None, output: Path,
+        mode: str = "full") -> dict:
+    """Giọng + hiệu ứng (+ nhạc) -> wav dài total giây (None = dài bằng giọng đọc).
+    cues: [(giây, tên hiệu ứng)]."""
     voice = decode(voice_path)
-    n = int(total * SR)
+    n = len(voice) if total is None else int(total * SR)
     out = np.zeros(n, np.float32)
     out[:min(n, len(voice))] = voice[:n]
     act, ref, peak = speech_activity(voice)

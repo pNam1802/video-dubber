@@ -76,6 +76,10 @@ class DubbingConfig:
     recap_pacing: str = "steady"
     #: Âm thanh kiểu Người que: "full" hiệu ứng + nhạc, "sfx" chỉ hiệu ứng, "none".
     stickman_sound: str = "full"
+    # "Đọc kịch bản": khung "16:9" | "9:16" (YouTube Shorts), và tự thêm nhạc nền nhẹ dưới giọng
+    # đọc (core/shorts.py — Người que và Video giải thích có nhạc riêng nên không áp).
+    video_aspect: str = "16:9"
+    script_music: bool = False
     # Chế độ "explainer": bảng phân cảnh đã duyệt ở Xưởng kịch bản ([{"start": câu, "layout", ...}]).
     # None = để Gemini tự phân cảnh lúc render.
     explainer_board: Optional[list] = None
@@ -497,17 +501,24 @@ class DubbingPipeline:
                            result: DubbingResult, progress) -> Path:
         """Thêm ảnh minh hoạ vào giọng đọc kịch bản, trả về mp4. Hỏng thì vẫn
         trả file mp3 kèm lời nhắn — không bỏ phí phần giọng đã đọc xong."""
+        from core import shorts
         from core.script_images import illustrate
 
         video = audio.with_suffix(".mp4")
+        sound = audio
+        if shorts.wants_music(self.config.script_images, self.config.script_music):
+            try:
+                sound = shorts.add_music(audio, work_dir / "voice_music.wav")
+            except Exception as exc:  # thiếu nhạc vẫn ra được video, chỉ ghi lại
+                print(f"[Nhạc nền] Không trộn được nhạc nền ({exc}), dùng giọng đọc trơn.")
         try:
             result.timings.update(illustrate(
-                [(seg.translated or seg.text) for seg, _ in synthesized], timings, audio, video,
+                [(seg.translated or seg.text) for seg, _ in synthesized], timings, sound, video,
                 work_dir / "images", self.config.script_images, progress,
                 recap_style=self.config.recap_style, recap_pacing=self.config.recap_pacing,
                 explainer_board=self.config.explainer_board,
                 explainer_quality=self.config.explainer_quality, background_music=self.config.background_music,
-                stickman_sound=self.config.stickman_sound,
+                stickman_sound=self.config.stickman_sound, aspect=self.config.video_aspect,
             ))
         except Exception as exc:
             video.unlink(missing_ok=True)

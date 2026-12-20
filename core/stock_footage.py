@@ -245,10 +245,11 @@ def frame_counts(slides: List[Slide]) -> List[int]:
     return [max(1, round(end * FPS) - round(start * FPS)) for _, start, end in slides]
 
 
-def encode_shot(clip: Path, frames: int, output: Path) -> None:
+def encode_shot(clip: Path, frames: int, output: Path, size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> None:
+    width, height = size
     run_command(
         ["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", str(clip), "-an",
-         "-vf", f"scale={FRAME_W}:{FRAME_H}:force_original_aspect_ratio=increase,crop={FRAME_W}:{FRAME_H},"
+         "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
                 f"setsar=1,fps={FPS},format=yuv420p",
          "-frames:v", str(frames), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-threads", "2",
          "-r", str(FPS), str(output)],
@@ -256,11 +257,12 @@ def encode_shot(clip: Path, frames: int, output: Path) -> None:
     )
 
 
-def make_video(clips: List[Path], slides: List[Slide], audio: Path, output: Path, work_dir: Path) -> None:
+def make_video(clips: List[Path], slides: List[Slide], audio: Path, output: Path, work_dir: Path,
+               size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> None:
     counts = frame_counts(slides)
     parts = [work_dir / f"shot_{k:03d}.mp4" for k in range(len(slides))]
     with ThreadPoolExecutor(ENCODE_WORKERS) as pool:
-        list(pool.map(lambda k: encode_shot(clips[k], counts[k], parts[k]), range(len(slides))))
+        list(pool.map(lambda k: encode_shot(clips[k], counts[k], parts[k], size), range(len(slides))))
     listing = work_dir / "shots.txt"
     listing.write_text("".join(f"file '{part.resolve().as_posix()}'\n" for part in parts), encoding="utf-8")
     run_command(
@@ -272,7 +274,8 @@ def make_video(clips: List[Path], slides: List[Slide], audio: Path, output: Path
 
 
 def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path, output: Path, work_dir: Path,
-           progress=lambda percent, message: None, pixabay: Optional[Pixabay] = None) -> dict:
+           progress=lambda percent, message: None, pixabay: Optional[Pixabay] = None,
+           size: Tuple[int, int] = (FRAME_W, FRAME_H)) -> dict:
     """Toàn bộ chế độ "stock". Trả về thời gian từng bước (giây)."""
     if pixabay is None:
         from config.settings import DATA_DIR, PIXABAY_API_KEY
@@ -290,7 +293,7 @@ def render(sentences: List[str], timings: List[Tuple[float, float]], audio: Path
 
     progress(92, "Đang cắt ghép clip với giọng đọc...")
     work_dir.mkdir(parents=True, exist_ok=True)
-    make_video(clips, slides, audio, output, work_dir)
+    make_video(clips, slides, audio, output, work_dir, size)
     # Không trả khoá "images": app/jobs.py tính khoá đó theo giá GPU L40S, còn ở đây
     # thời gian tìm + tải clip chỉ là CPU (đã nằm trong elapsed_seconds).
     return {"image_prompts": round(t1 - t0, 2), "clips": round(t2 - t1, 2),

@@ -97,7 +97,7 @@
         {% endfor %}
       </div>
       <p id="stockHint" class="hidden font-label-sm text-label-sm text-on-surface-variant">
-        Kết quả là video 16:9 ghép từ clip quay sẵn trên
+        Kết quả là video ghép từ clip quay sẵn trên
         <a href="https://pixabay.com/videos/" target="_blank" rel="noopener" class="text-primary">Pixabay</a>,
         có giọng đọc và phụ đề SRT. Clip được chọn tự động theo nội dung nên đôi khi chưa thật sát ý.
       </p>
@@ -123,6 +123,49 @@
         Nhạc nền là bản "Easy Lemon" của Kevin MacLeod (giấy phép CC BY 4.0). Khi đăng video có nhạc nền, hãy ghi vào phần mô tả:
         <span class="block mt-1 select-all text-on-surface">"Easy Lemon" Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License — http://creativecommons.org/licenses/by/4.0/</span>
       </p>
+    </div>
+    {# Khung hình + nhạc nền: chung cho mọi kiểu có hình (core/shorts.py). Người que chọn âm thanh
+       riêng ở trên, Video giải thích dùng nhạc của series, nên ẩn phần nhạc nền với hai kiểu đó. #}
+    <div id="videoFormat" class="flex flex-col gap-2">
+      <span class="field-label !mb-0">Khung hình</span>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {% for value, icon, label, hint in [
+          ('16:9', 'crop_landscape', 'Ngang 16:9 (mặc định)', 'Video YouTube thường, xem trên máy tính'),
+          ('9:16', 'crop_portrait', 'Dọc 9:16 — Shorts', 'Đăng YouTube Shorts, TikTok, Reels — xem trên điện thoại')
+        ] %}
+        <label class="flex items-start gap-2 cursor-pointer rounded-xl border border-outline-variant/50 bg-surface-container-high px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+          <input type="radio" name="aspect" value="{{ value }}" {% if loop.first %}checked{% endif %} class="w-4 h-4 mt-1">
+          <span class="flex flex-col">
+            <span class="font-body-md text-body-md text-on-surface flex items-center gap-1"><span class="material-symbols-outlined text-[18px] text-primary">{{ icon }}</span>{{ label }}</span>
+            <span class="font-label-sm text-label-sm text-on-surface-variant">{{ hint }}</span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      <p id="shortsHint" class="hidden font-label-sm text-label-sm text-on-surface-variant">
+        YouTube chỉ xếp vào Shorts video dài tối đa 3 phút<span id="shortsTooLong" class="hidden text-error"> — kịch bản này đọc lâu hơn, hãy rút gọn hoặc chia nhỏ</span>.
+      </p>
+      <div id="musicPicker" class="flex flex-col gap-2">
+        <span class="field-label !mb-0 mt-2">Nhạc nền</span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {% for value, label, hint in [
+            ('auto', 'Tự động thêm nhạc nền (mặc định)', 'Nhạc nhẹ, tự nhỏ lại khi đang đọc và to lên ở chỗ nghỉ'),
+            ('off', 'Không nhạc', 'Chỉ có giọng đọc')
+          ] %}
+          <label class="flex items-start gap-2 cursor-pointer rounded-xl border border-outline-variant/50 bg-surface-container-high px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+            <input type="radio" name="music" value="{{ value }}" {% if loop.first %}checked{% endif %} class="w-4 h-4 mt-1">
+            <span class="flex flex-col">
+              <span class="font-body-md text-body-md text-on-surface">{{ label }}</span>
+              <span class="font-label-sm text-label-sm text-on-surface-variant">{{ hint }}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="font-label-sm text-label-sm text-on-surface-variant">
+          Nhạc nền là bản "Easy Lemon" của Kevin MacLeod (giấy phép CC BY 4.0). Khi đăng video có nhạc nền, hãy ghi vào phần mô tả:
+          <span class="block mt-1 select-all text-on-surface">"Easy Lemon" Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License — http://creativecommons.org/licenses/by/4.0/</span>
+        </p>
+      </div>
     </div>
     <div id="recapStyles" class="flex flex-col gap-2">
       <span class="field-label !mb-0">Kiểu nhân vật</span>
@@ -813,6 +856,7 @@
       const minutes = length / 15 / 60;
       document.getElementById("scriptLength").textContent = !length ? "" :
         "· khoảng " + (minutes < 1 ? Math.max(1, Math.round(minutes * 60)) + " giây" : Math.round(minutes) + " phút") + " giọng đọc";
+      syncShorts();
       syncSubmit();
     }
     scriptInput.addEventListener("input", syncScriptCount);
@@ -824,7 +868,22 @@
       document.getElementById("recapStyles").classList.toggle("hidden", value !== "recap");
       document.getElementById("stickmanSound").classList.toggle("hidden", value !== "stickman");
       document.getElementById("stockHint").classList.toggle("hidden", !stock);
+      // Chỉ âm thanh thì không có khung hình; Người que/Video giải thích đã có nhạc riêng.
+      document.getElementById("videoFormat").classList.toggle("hidden", value === "none");
+      document.getElementById("musicPicker").classList.toggle("hidden", value === "stickman" || value === "explainer");
+      syncShorts();
     }
+
+    // Shorts tối đa 3 phút: ước lượng theo cùng nhịp ~15 ký tự/giây như dòng đếm ký tự.
+    function syncShorts() {
+      const vertical = form.elements.aspect.value === "9:16";
+      const seconds = scriptInput.value.trim().length / 15;
+      document.getElementById("shortsHint").classList.toggle("hidden", !vertical);
+      document.getElementById("shortsTooLong").classList.toggle("hidden", seconds <= 180);
+    }
+    document.querySelectorAll('input[name="aspect"]').forEach(function (radio) {
+      radio.addEventListener("change", syncShorts);
+    });
     document.querySelectorAll('input[name="script_images"]').forEach(function (radio) {
       radio.addEventListener("change", syncIllustration);
     });
@@ -863,7 +922,7 @@
     // Chỉ gửi đúng các trường /api/script đọc — không kèm file video đã chọn ở tab kia.
     async function submitScript() {
       const data = new FormData();
-      ["csrf_token", "script", "target_language", "tts_engine", "tts_voice", "script_images", "recap_style", "recap_pacing", "stickman_sound"].forEach(function (name) {
+      ["csrf_token", "script", "target_language", "tts_engine", "tts_voice", "script_images", "recap_style", "recap_pacing", "stickman_sound", "aspect", "music"].forEach(function (name) {
         data.append(name, form.elements[name].value);
       });
       try {
