@@ -98,3 +98,25 @@ def test_add_music_keeps_voice_length(tmp_path):
     with wave.open(str(mixed)) as wav:
         seconds = wav.getnframes() / wav.getframerate()
     assert abs(seconds - 3.0) < 0.1
+
+
+@needs_ffmpeg
+def test_add_music_uses_users_own_track(tmp_path):
+    pytest.importorskip("pydub")
+    import wave
+
+    import numpy as np
+
+    voice = _tone(tmp_path / "v.mp3", 3.0)
+    own = tmp_path / "own.wav"
+    with wave.open(str(own), "wb") as wav:  # 2 giây im lặng: trộn vào thì kết quả chỉ còn giọng
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(8000)
+        wav.writeframes(b"\x00\x00" * 16000)
+    from core.stickman.sound import decode
+
+    plain = decode(shorts.add_music(voice, tmp_path / "a.wav", own))
+    default = decode(shorts.add_music(voice, tmp_path / "b.wav"))
+    head = slice(0, 8000)  # nửa giây đầu: tiếng nhạc khác nhau rõ nhất
+    assert not np.allclose(plain[head], default[head])

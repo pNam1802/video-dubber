@@ -6,8 +6,9 @@ Hai tuỳ chọn chung cho mọi kiểu hình của "Đọc kịch bản":
     Video stock (cắt giữa clip) dựng thẳng khổ dọc SHORTS_SIZE. Các kiểu còn lại
     vẽ cho 16:9 (chữ, sơ đồ trải ngang), nên dựng 16:9 như cũ rồi đặt vào giữa
     khung dọc, trên nền là chính hình đó phóng kín, mờ và tối (PAD_SIZE).
-  - Nhạc nền tự động: cùng bản nhạc và cách trộn của Người que
-    (core/stickman/sound.py) — nhạc tự nhỏ lại khi có giọng đọc, giọng giữ nguyên.
+  - Nhạc nền: bản có sẵn của Người que, hoặc bài người dùng tự tải lên (gợi ý ở
+    core/music_suggest.py); cùng cách trộn của core/stickman/sound.py — nhạc tự nhỏ lại
+    khi có giọng đọc, giọng giữ nguyên.
     Trộn vào giọng đọc TRƯỚC khi dựng hình, nên kiểu hình nào cũng chỉ việc ghép tiếng.
 """
 from __future__ import annotations
@@ -59,9 +60,10 @@ def to_vertical(video: Path, output: Path) -> None:
     )
 
 
-def add_music(voice: Path, output: Path) -> Path:
-    """Giọng đọc + nhạc nền nhẹ (tự nhỏ lại khi có giọng) -> wav `output`."""
+def add_music(voice: Path, output: Path, music: Path | str | None = None) -> Path:
+    """Giọng đọc + nhạc nền nhẹ (tự nhỏ lại khi có giọng) -> wav `output`.
+    music: bài người dùng tự tải lên; None = bản mặc định của Người que."""
     from core.stickman.sound import mix
 
-    mix(voice, [], None, output, mode="full")
+    mix(voice, [], None, output, mode="full", music=Path(music) if music else None)
     return output

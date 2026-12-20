@@ -147,9 +147,10 @@
       </p>
       <div id="musicPicker" class="flex flex-col gap-2">
         <span class="field-label !mb-0 mt-2">Nhạc nền</span>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {% for value, label, hint in [
-            ('auto', 'Tự động thêm nhạc nền (mặc định)', 'Nhạc nhẹ, tự nhỏ lại khi đang đọc và to lên ở chỗ nghỉ'),
+            ('auto', 'Nhạc có sẵn (mặc định)', 'Nhạc nhẹ, tự nhỏ lại khi đang đọc và to lên ở chỗ nghỉ'),
+            ('mine', 'Nhạc tự chọn', 'Nghe thử nhạc gợi ý hợp kịch bản, tải bài bạn thích rồi tải lên'),
             ('off', 'Không nhạc', 'Chỉ có giọng đọc')
           ] %}
           <label class="flex items-start gap-2 cursor-pointer rounded-xl border border-outline-variant/50 bg-surface-container-high px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary/10">
@@ -161,10 +162,37 @@
           </label>
           {% endfor %}
         </div>
-        <p class="font-label-sm text-label-sm text-on-surface-variant">
-          Nhạc nền là bản "Easy Lemon" của Kevin MacLeod (giấy phép CC BY 4.0). Khi đăng video có nhạc nền, hãy ghi vào phần mô tả:
+        <p id="musicCredit" class="font-label-sm text-label-sm text-on-surface-variant">
+          Nhạc có sẵn là bản "Easy Lemon" của Kevin MacLeod (giấy phép CC BY 4.0). Khi đăng video, hãy ghi vào phần mô tả:
           <span class="block mt-1 select-all text-on-surface">"Easy Lemon" Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License — http://creativecommons.org/licenses/by/4.0/</span>
         </p>
+        {# Nhạc tự chọn: web chỉ gợi ý + cho nghe thử (core/music_suggest.py, nhạc CC BY/CC0 trên
+           Openverse); người dùng tự tải về rồi tải lên kèm cam kết có quyền dùng. #}
+        <div id="ownMusic" class="hidden flex flex-col gap-3 rounded-xl border border-outline-variant/50 bg-surface-container-high p-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="suggestMusicBtn" class="btn-secondary inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-[18px]">auto_awesome</span>Gợi ý nhạc hợp kịch bản
+            </button>
+            <span id="musicSuggestStatus" class="font-label-sm text-label-sm text-on-surface-variant"></span>
+          </div>
+          <div id="musicMoods" class="hidden flex flex-wrap gap-1.5"></div>
+          <ul id="musicTracks" class="flex flex-col gap-2"></ul>
+          <p class="font-label-sm text-label-sm text-on-surface-variant">
+            Gợi ý chỉ gồm nhạc giấy phép CC BY hoặc CC0 (dùng được cho kênh kiếm tiền, nhạc CC BY phải ghi nguồn), không lời.
+            Tìm thêm ở <a href="https://www.youtube.com/audiolibrary" target="_blank" rel="noopener" class="text-primary">YouTube Audio Library</a>
+            hoặc <a href="https://pixabay.com/music/" target="_blank" rel="noopener" class="text-primary">Pixabay Music</a>.
+          </p>
+          <label class="flex flex-col gap-1">
+            <span class="field-label !mb-0">File nhạc của bạn</span>
+            <input type="file" name="music_file" id="musicFile" accept=".mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.opus,.webm,audio/*" class="input">
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" name="music_rights" id="musicRights" value="1" class="w-4 h-4 mt-0.5">
+            <span class="font-label-sm text-label-sm text-on-surface">
+              Tôi có quyền dùng bản nhạc này trong video (nhạc miễn phí bản quyền hoặc đã có giấy phép) và tự chịu trách nhiệm về bản quyền, kể cả ghi nguồn khi giấy phép yêu cầu.
+            </span>
+          </label>
+        </div>
       </div>
     </div>
     <div id="recapStyles" class="flex flex-col gap-2">
@@ -874,6 +902,120 @@
       syncShorts();
     }
 
+    // ── Nhạc nền tự chọn ───────────────────────────────
+    function syncMusic() {
+      const choice = form.elements.music.value;
+      document.getElementById("ownMusic").classList.toggle("hidden", choice !== "mine");
+      document.getElementById("musicCredit").classList.toggle("hidden", choice !== "auto");
+    }
+    document.querySelectorAll('input[name="music"]').forEach(function (radio) {
+      radio.addEventListener("change", syncMusic);
+    });
+
+    function musicDuration(seconds) {
+      return seconds ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "";
+    }
+
+    // Dựng bằng DOM (textContent), không ghép HTML: tên bài/tác giả là dữ liệu bên ngoài.
+    function renderTracks(tracks) {
+      const list = document.getElementById("musicTracks");
+      list.replaceChildren();
+      tracks.forEach(function (track) {
+        const item = document.createElement("li");
+        item.className = "flex flex-col gap-1.5 rounded-lg border border-outline-variant/40 bg-surface-container px-3 py-2";
+        const head = document.createElement("div");
+        head.className = "flex flex-wrap items-baseline gap-x-2";
+        const title = document.createElement("span");
+        title.className = "font-body-md text-body-md text-on-surface";
+        title.textContent = track.title + (track.creator ? " — " + track.creator : "");
+        const meta = document.createElement("span");
+        meta.className = "font-label-sm text-label-sm text-on-surface-variant";
+        meta.textContent = [track.license, musicDuration(track.seconds), track.source].filter(Boolean).join(" · ");
+        head.append(title, meta);
+        const player = document.createElement("audio");
+        player.controls = true;
+        player.preload = "none";
+        player.src = track.preview;
+        player.className = "w-full h-9";
+        player.style.colorScheme = "dark";  // trình phát mặc định màu trắng, lệch giao diện tối
+        // Nghe bài này thì dừng bài khác.
+        player.addEventListener("play", function () {
+          list.querySelectorAll("audio").forEach(function (other) { if (other !== player) other.pause(); });
+        });
+        const actions = document.createElement("div");
+        actions.className = "flex flex-wrap gap-3 font-label-sm text-label-sm";
+        if (track.page) {
+          const link = document.createElement("a");
+          link.href = track.page;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.className = "text-primary inline-flex items-center gap-0.5";
+          link.innerHTML = '<span class="material-symbols-outlined text-[16px]">open_in_new</span>';
+          link.append("Trang tải nhạc");
+          actions.append(link);
+        }
+        if (track.credit) {
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "text-primary inline-flex items-center gap-0.5";
+          copy.innerHTML = '<span class="material-symbols-outlined text-[16px]">content_copy</span>';
+          copy.append("Chép dòng ghi nguồn");
+          copy.addEventListener("click", function () {
+            navigator.clipboard.writeText(track.credit).then(function () {
+              copy.lastChild.textContent = "Đã chép";
+            });
+          });
+          actions.append(copy);
+        }
+        item.append(head, player, actions);
+        list.append(item);
+      });
+    }
+
+    function renderMoods(options, active) {
+      const box = document.getElementById("musicMoods");
+      box.replaceChildren();
+      options.forEach(function (option) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.textContent = option.label;
+        chip.className = "rounded-full border px-3 py-1 font-label-sm text-label-sm " +
+          (active.indexOf(option.key) >= 0 ? "border-primary bg-primary/10 text-primary" : "border-outline-variant/50 text-on-surface-variant");
+        chip.addEventListener("click", function () { suggestMusic(option.key); });
+        box.append(chip);
+      });
+      box.classList.remove("hidden");
+    }
+
+    // mood bỏ trống: AI đọc kịch bản chọn tâm trạng; có mood: chỉ lấy nhạc tâm trạng đó.
+    async function suggestMusic(mood) {
+      const status = document.getElementById("musicSuggestStatus");
+      const button = document.getElementById("suggestMusicBtn");
+      const data = new FormData();
+      data.append("csrf_token", form.elements.csrf_token.value);
+      data.append("script", scriptInput.value.trim());
+      if (mood) data.append("mood", mood);
+      button.disabled = true;
+      status.textContent = mood ? "Đang tìm nhạc..." : "Đang đọc kịch bản để chọn nhạc...";
+      try {
+        const res = await fetch("/api/music/suggest", { method: "POST", body: data });
+        const body = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          status.textContent = body.error || "Không lấy được gợi ý nhạc.";
+          return;
+        }
+        renderMoods(body.options || [], body.moods || []);
+        renderTracks(body.tracks || []);
+        status.textContent = body.tracks && body.tracks.length ?
+          "Nghe thử, mở trang tải bài bạn thích, rồi chọn file ở dưới." : "Chưa tìm được bài phù hợp — thử tâm trạng khác.";
+      } catch (err) {
+        status.textContent = "Mất kết nối khi lấy gợi ý nhạc.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+    document.getElementById("suggestMusicBtn").addEventListener("click", function () { suggestMusic(null); });
+
     // Shorts tối đa 3 phút: ước lượng theo cùng nhịp ~15 ký tự/giây như dòng đếm ký tự.
     function syncShorts() {
       const vertical = form.elements.aspect.value === "9:16";
@@ -925,6 +1067,17 @@
       ["csrf_token", "script", "target_language", "tts_engine", "tts_voice", "script_images", "recap_style", "recap_pacing", "stickman_sound", "aspect", "music"].forEach(function (name) {
         data.append(name, form.elements[name].value);
       });
+      const musicPicked = !document.getElementById("musicPicker").classList.contains("hidden") &&
+        form.elements.music.value === "mine";
+      if (musicPicked) {
+        const file = document.getElementById("musicFile").files[0];
+        if (!file) { showSubmitError("Hãy chọn file nhạc nền của bạn, hoặc chọn nhạc có sẵn."); return; }
+        if (!document.getElementById("musicRights").checked) {
+          showSubmitError("Hãy xác nhận bạn có quyền dùng bản nhạc này."); return;
+        }
+        data.append("music_file", file);
+        data.append("music_rights", "1");
+      }
       try {
         const res = await fetch("/api/script", { method: "POST", body: data });
         const body = await res.json().catch(function () { return {}; });
