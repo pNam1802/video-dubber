@@ -66,10 +66,8 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 # Video stock cho chế độ "stock" của "Đọc kịch bản" (core/stock_footage.py).
 # Key miễn phí: https://pixabay.com/api/docs/ (đăng nhập là thấy).
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()
-# Nhạc nền người dùng tự tải lên ở "Đọc kịch bản" (xoá khi job xong) và cache gợi ý nhạc
-# Openverse (core/music_suggest.py).
+# Nhạc nền người dùng tự tải lên ở "Đọc kịch bản" (xoá khi job xong).
 SCRIPT_MUSIC_DIR = DATA_DIR / "script_music"
-MUSIC_SUGGEST_CACHE_DIR = DATA_DIR / "music_cache"
 SCRIPT_MUSIC_MAX_MB = _env_int("SCRIPT_MUSIC_MAX_MB", 30)
 SCRIPT_MUSIC_EXTENSIONS = {".mp3", ".wav", ".ogg", ".oga", ".m4a", ".aac", ".flac", ".opus", ".webm"}
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", os.getenv("GOOGLE_API_KEY", "")).strip()
