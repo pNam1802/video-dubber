@@ -32,7 +32,6 @@ from config.settings import (
     TTS_VOICES,
     OPENAI_API_KEY,
     PIXABAY_API_KEY,
-    MUSIC_SUGGEST_CACHE_DIR,
     OPENAI_MODEL,
     SCRIPT_MUSIC_DIR,
     SCRIPT_MUSIC_EXTENSIONS,
@@ -387,22 +386,18 @@ def save_script_music(upload) -> str:
 
 @bp.post("/music/suggest")
 @login_required
-@limiter.limit("30 per hour")
+@limiter.limit("20 per hour")
 def suggest_music():
-    """Gợi ý nhạc nền miễn phí bản quyền (CC BY/CC0) hợp kịch bản, để người dùng nghe thử rồi tự tải."""
-    from core.music_suggest import MOODS, MusicLibrary, MusicSuggestError, mood_options, suggest
+    """Bài đang hot trên TikTok hợp kịch bản, kèm link để người dùng tự mở nghe."""
+    from core.music_suggest import MusicSuggestError, suggest
 
     text = (request.form.get("script") or "").strip()
-    mood = (request.form.get("mood") or "").strip() or None
-    if mood is not None and mood not in MOODS:
-        return jsonify({"error": "Không có tâm trạng nhạc này."}), 400
-    if mood is None and not text:
+    if not text:
         return jsonify({"error": "Hãy dán kịch bản trước để gợi ý nhạc hợp nội dung."}), 400
     try:
-        result = suggest(text, MusicLibrary(MUSIC_SUGGEST_CACHE_DIR), mood)
+        return jsonify(suggest(text))
     except MusicSuggestError as exc:
         return jsonify({"error": str(exc)}), 503
-    return jsonify({**result, "options": mood_options()})
 
 
 @bp.get("/jobs")
