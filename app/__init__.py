@@ -100,6 +100,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     from app.oauth import bp as oauth_bp, init_oauth
     from app.api import bp as api_bp
     from app.auth import bp as auth_bp
+    from app.comic import bp as comic_bp
     from app.main import bp as main_bp
     from app.musicvideo import bp as musicvideo_bp
     from app.studio import bp as studio_bp
@@ -115,6 +116,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     app.register_blueprint(musicvideo_bp)
     app.register_blueprint(youtube_bp)
     app.register_blueprint(watch_bp)
+    app.register_blueprint(comic_bp)
     init_oauth(app)
 
     register_error_handlers(app)

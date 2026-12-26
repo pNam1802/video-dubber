@@ -364,7 +364,7 @@
           // Dịch câu này thất bại (kể cả sau khi hệ thống đã tự thử lại) thì
           // seg.target trùng hệt seg.source — đừng hiện hai dòng giống hệt
           // nhau, hiện một dòng kèm dấu hiệu rõ ràng thay vì trông như lỗi hiển thị.
-          const untranslated = !!(seg.target && seg.source && seg.target.trim() === seg.source.trim());
+          const untranslated = !{{ job.is_script|tojson }} && !!(seg.target && seg.source && seg.target.trim() === seg.source.trim());
           const mainText = seg.target || seg.source || "—";
           const badge = untranslated
             ? '<span class="font-label-sm text-label-sm text-tertiary flex-shrink-0" title="Không dịch được câu này, đang hiện bản gốc">chưa dịch</span>'

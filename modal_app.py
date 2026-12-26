@@ -288,6 +288,15 @@ class Composer:
             data_volume.commit()
 
     @modal.method()
+    def run_comic(self, project_id: int) -> None:
+        """"Review truyện" (app/comic.py): AI xem ảnh trên volume rồi viết lời kể."""
+        from app import create_app
+        from app.comic import run_comic_task
+
+        data_volume.reload()  # ảnh vừa tải lên từ web
+        run_comic_task(create_app(), project_id)
+
+    @modal.method()
     def run_studio(self, kind: str, target_id: int) -> None:
         """"Xưởng kịch bản" (app/studio.py): một bước LLM của agent viết kịch bản.
         Chỉ đọc/ghi Postgres, không đụng volume."""

@@ -467,7 +467,7 @@ def _run_script_job(flask_app: Flask, job_id: int, config: DubbingConfig) -> Non
             srt_name = result.srt_path.name
             job.status = JobStatus.DONE
             job.progress = 100
-            job.message = "Đã đọc xong kịch bản."
+            job.message = "Đã dựng xong video." if config.comic else "Đã đọc xong kịch bản."
             if result.notice:
                 job.message = f"Đã đọc xong kịch bản. {result.notice}"[:500]
             job.video_name = output_name

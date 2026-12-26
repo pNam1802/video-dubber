@@ -1,0 +1,438 @@
+{% extends "layout.html" %}
+{% block title %}{{ project.title if project else 'Review truyện' }} · Nora{% endblock %}
+{% block crumbs %}
+{% if project %}
+<a href="{{ url_for('comic.page') }}" class="hover:text-on-surface">Review truyện</a>
+<span class="text-outline-variant select-none" aria-hidden="true">/</span>
+<span class="text-on-surface font-medium truncate">{{ project.title }}</span>
+{% else %}<span class="text-on-surface font-medium">Review truyện</span>{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto w-full flex flex-col gap-lg">
+  <div>
+    <h2 class="font-headline-xl text-headline-xl text-on-surface">{{ project.title if project else 'Review truyện' }}</h2>
+    {% if not project %}
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">
+      Tải ảnh một chương lên, AI xem ảnh và viết lời kể khớp từng ảnh. Bạn sửa lại cho vừa ý, rồi Nora đọc và dựng thành video.
+    </p>
+    {% endif %}
+  </div>
+
+  {# ── Tải ảnh ─────────────────────────────────────────── #}
+  <form id="uploadForm" class="card flex flex-col gap-md {% if project and project.status != 'uploading' %}hidden{% endif %}">
+    <div {% if project %}class="hidden"{% endif %}>
+      <label class="field-label" for="title">Tên chương</label>
+      <input id="title" class="input" maxlength="200" required value="{{ project.title if project else '' }}"
+        placeholder="Ví dụ: Vua đòi nợ, chương 1">
+    </div>
+    <div>
+      <label class="field-label" for="files">Ảnh của chương (JPG, PNG, WebP, tối đa {{ max_files }} ảnh)</label>
+      <input id="files" type="file" multiple accept=".jpg,.jpeg,.png,.webp" class="input" required>
+      <p id="filesNote" class="font-label-sm text-label-sm tracking-normal text-on-surface-variant mt-1.5">
+        Chọn tất cả ảnh trong thư mục cùng lúc. Thứ tự lấy theo tên file: 1, 2, 3...
+      </p>
+    </div>
+    <div>
+      <label class="field-label" for="hint">Ghi chú cho AI (không bắt buộc)</label>
+      <textarea id="hint" class="input" rows="3" maxlength="3000"
+        placeholder="Tên nhân vật muốn dùng, chuyện chương trước, cách xưng hô...">{{ project.hint if project else '' }}</textarea>
+    </div>
+    <details>
+      <summary class="cursor-pointer font-body-md text-body-md text-on-surface">Tôi đã có sẵn lời kể</summary>
+      <textarea id="script" class="input mt-2" rows="8"
+        placeholder="Dán lời kể vào đây, mỗi cảnh một đoạn. AI giữ nguyên lời và chỉ chọn ảnh cho từng câu.">{{ project.script if project else '' }}</textarea>
+    </details>
+    <label class="flex items-start gap-2 font-body-md text-body-md text-on-surface-variant">
+      <input id="rights" type="checkbox" required class="mt-1 accent-primary">
+      Tôi có quyền dùng những ảnh này để làm video.
+    </label>
+    <button id="uploadButton" class="btn-primary self-start">
+      <span class="material-symbols-outlined text-[20px]">upload</span><span id="uploadText">Tải ảnh và viết lời kể</span>
+    </button>
+  </form>
+
+  {% if not project and projects %}
+  <section class="flex flex-col gap-2">
+    <h3 class="font-headline-md text-headline-md text-on-surface">Các chương của bạn</h3>
+    {% for item in projects %}
+    <a href="{{ url_for('comic.editor', project_id=item.id) }}"
+      class="card !p-md flex items-center justify-between gap-md hover:border-outline transition-colors">
+      <span class="font-body-md text-body-md text-on-surface truncate">{{ item.title }}</span>
+      <span class="font-label-sm text-label-sm tracking-normal text-on-surface-variant flex-shrink-0">
+        {{ {'uploading': 'Chưa tải đủ ảnh', 'working': 'AI đang làm', 'failed': 'Cần thử lại'}.get(item.status)
+           or ('Đã dựng video' if item.job_id else 'Đã có lời kể') }}
+      </span>
+    </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if project %}
+  {# ── AI đang làm / lỗi ───────────────────────────────── #}
+  <section id="workBox" class="card hidden" aria-live="polite">
+    <p id="workText" class="font-body-md text-body-md text-on-surface"></p>
+    <div id="workTrack" class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden mt-md">
+      <div id="workBar" class="h-full bg-primary transition-all" style="width:0%"></div>
+    </div>
+    <p id="workNote" class="font-label-sm text-label-sm tracking-normal text-on-surface-variant mt-2">
+      Thường mất vài phút. Bạn có thể đóng trang, lát nữa quay lại.
+    </p>
+    <button id="retryButton" type="button" class="btn-primary mt-md hidden">
+      <span class="material-symbols-outlined text-[20px]">sync</span>Thử lại
+    </button>
+  </section>
+
+  {# ── Sửa lời kể ──────────────────────────────────────── #}
+  <section id="editor" class="hidden flex flex-col gap-md">
+    <div class="sticky top-14 z-20 bg-background/95 backdrop-blur py-3 flex flex-wrap items-center justify-between gap-3">
+      <p class="font-body-md text-body-md text-on-surface-variant"><span id="stats" class="tabular"></span> <span id="saved"></span></p>
+      <div class="flex flex-wrap gap-2">
+        <button id="deleteButton" type="button" class="btn-ghost">Xoá chương</button>
+        <button id="rewriteButton" type="button" class="btn-secondary">Viết lại</button>
+        <a id="videoLink" class="btn-secondary hidden">Xem video</a>
+        <button id="renderButton" type="button" class="btn-primary">
+          <span class="material-symbols-outlined text-[20px]">movie</span>Dựng video
+        </button>
+      </div>
+    </div>
+    <p class="font-body-md text-body-md text-on-surface-variant">
+      Mỗi dòng đi với một ảnh, bấm vào ảnh để đổi. Các dòng nối thành một câu cho tới dấu chấm.
+    </p>
+    <ol id="rows" class="flex flex-col gap-2"></ol>
+  </section>
+
+  <dialog id="picker" aria-label="Chọn ảnh"
+    class="w-[calc(100%-2rem)] max-w-4xl max-h-[85vh] rounded-2xl border border-outline-variant bg-surface-container text-on-surface p-0 backdrop:bg-black/60">
+    <div class="sticky top-0 z-10 bg-surface-container p-md flex items-center justify-between border-b border-outline-variant">
+      <h3 class="font-headline-md text-headline-md">Chọn ảnh</h3>
+      <button id="pickerClose" type="button" class="btn-icon" aria-label="Đóng"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div id="pickerGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2 p-md"></div>
+  </dialog>
+
+  <dialog id="rewriteDialog" aria-labelledby="rewriteTitle"
+    class="w-[calc(100%-2rem)] max-w-xl rounded-2xl border border-outline-variant bg-surface-container text-on-surface p-0 backdrop:bg-black/60">
+    <form method="dialog" class="p-lg flex flex-col gap-md">
+      <h3 id="rewriteTitle" class="font-headline-md text-headline-md">Viết lại lời kể</h3>
+      <p class="font-body-md text-body-md text-on-surface-variant">Lời kể đang có sẽ bị thay hết, kể cả chỗ bạn đã sửa.</p>
+      <div>
+        <label class="field-label" for="newHint">Ghi chú cho AI</label>
+        <textarea id="newHint" class="input" rows="3" maxlength="3000"
+          placeholder="Tên nhân vật muốn dùng, đoạn nào cần kể kỹ hơn..."></textarea>
+      </div>
+      <div>
+        <label class="field-label" for="newScript">Lời kể của bạn (để trống thì AI viết)</label>
+        <textarea id="newScript" class="input" rows="6"></textarea>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button value="cancel" class="btn-secondary" formnovalidate>Huỷ</button>
+        <button value="ok" class="btn-primary">Viết lại</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const CSRF = "{{ csrf_token() }}";
+  const MAX_FILES = {{ max_files }}, MAX_CHARS = {{ max_chars }};
+  const $ = (id) => document.getElementById(id);
+  let project = {{ project|tojson }};
+
+  async function call(method, path, body) {
+    const isForm = body instanceof FormData;
+    const headers = { "X-CSRFToken": CSRF };
+    if (body && !isForm) headers["Content-Type"] = "application/json";
+    let res;
+    try {
+      res = await fetch("/api/comic" + path, { method, headers, body: isForm ? body : body && JSON.stringify(body) });
+    } catch (e) {
+      throw new Error("Mất kết nối, hãy thử lại.");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Máy chủ gặp lỗi, hãy thử lại.");
+    return data;
+  }
+
+  // ── Tải ảnh ────────────────────────────────────────────
+  const natural = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
+  const chosen = () => Array.from($("files").files)
+    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f.name)).sort((a, b) => natural.compare(a.name, b.name));
+
+  $("files").addEventListener("change", function () {
+    const files = chosen();
+    if (files.length) $("filesNote").textContent =
+      files.length + " ảnh, từ " + files[0].name + " đến " + files[files.length - 1].name + ".";
+  });
+
+  let uploading = false, dirty = false;
+  window.addEventListener("beforeunload", (event) => { if (uploading || dirty) event.preventDefault(); });
+
+  $("uploadForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const files = chosen();
+    if (!files.length) return Nora.toast("Chưa có ảnh nào được chọn.", "error");
+    if (files.length > MAX_FILES) return Nora.toast("Mỗi chương tối đa " + MAX_FILES + " ảnh, hãy chia làm hai phần.", "error");
+    $("uploadButton").disabled = uploading = true;
+    try {
+      if (!project) project = await call("POST", "", { title: $("title").value });
+      const id = project.id;
+      for (let at = 0; at < files.length;) {
+        $("uploadText").textContent = "Đang tải ảnh " + at + "/" + files.length + "...";
+        const form = new FormData();
+        if (at === 0) form.append("first", "1");
+        for (let size = 0, n = 0; at < files.length && n < 20 && (n === 0 || size + files[at].size < 12e6); n++, at++) {
+          size += files[at].size;
+          form.append("files", files[at]);
+          form.append("index", at);
+        }
+        await call("POST", "/" + id + "/images", form);
+      }
+      $("uploadText").textContent = "Đang khởi động AI...";
+      await call("POST", "/" + id + "/write", { hint: $("hint").value, script: $("script").value });
+      uploading = false;
+      location.href = "/review-truyen/" + id;
+    } catch (error) {
+      Nora.toast(error.message, "error");
+      $("uploadText").textContent = "Tải lại";
+      $("uploadButton").disabled = uploading = false;
+    }
+  });
+
+  if (!project) return;
+
+  // ── Trạng thái ─────────────────────────────────────────
+  const rowsBox = $("rows");
+  let rows = project.rows, thumbs = {};
+
+  function show() {
+    const working = project.status === "working", failed = project.status === "failed";
+    $("workBox").classList.toggle("hidden", !working && !failed);
+    $("workText").textContent = project.message;
+    $("workBar").style.width = project.progress + "%";
+    $("workTrack").classList.toggle("hidden", failed);
+    $("workNote").classList.toggle("hidden", failed);
+    $("retryButton").classList.toggle("hidden", !failed);
+    $("editor").classList.toggle("hidden", working || !rows.length);
+    if (project.job) {
+      $("videoLink").href = project.job.url;
+      $("videoLink").classList.remove("hidden");
+    }
+  }
+
+  async function poll() {
+    try {
+      const before = project.status;
+      project = await call("GET", "/" + project.id);
+      if (before === "working" && project.status !== "working") await load();
+    } catch (e) { /* mạng chập chờn: thử lại ở lượt sau */ }
+    show();
+    if (project.status === "working") setTimeout(poll, 3000);
+  }
+
+  async function load() {
+    rows = project.rows;
+    if (project.pages.length) thumbs = await call("GET", "/" + project.id + "/thumbs").catch(() => ({}));
+    draw();
+  }
+
+  async function start(hint, script) {
+    try {
+      project = await call("POST", "/" + project.id + "/write", { hint, script });
+      show();
+      poll();
+    } catch (error) { Nora.toast(error.message, "error"); }
+  }
+  $("retryButton").addEventListener("click", () => start(project.hint, project.script));
+
+  // ── Sửa lời kể ─────────────────────────────────────────
+  let timer = null, saving = Promise.resolve();
+
+  function stats() {
+    const chars = rows.reduce((sum, row) => sum + row.text.length, 0), seconds = Math.round(chars / 19);
+    $("stats").textContent = rows.length + " dòng, video dài chừng " +
+      (seconds < 60 ? seconds + " giây" : Math.round(seconds / 60) + " phút") + ".";
+  }
+
+  function changed() {
+    dirty = true;
+    stats();
+    $("saved").textContent = "Chưa lưu";
+    clearTimeout(timer);
+    timer = setTimeout(() => save().catch((error) => Nora.toast(error.message, "error")), 1200);
+  }
+
+  function save() {
+    clearTimeout(timer);
+    // Nối đuôi nhau để bản lưu cũ không về sau bản mới.
+    return saving = saving.catch(() => {}).then(async function () {
+      if (!dirty) return;
+      dirty = false;
+      try {
+        await call("PUT", "/" + project.id + "/rows", { rows });
+        if (!dirty) $("saved").textContent = "Đã lưu";
+      } catch (error) { dirty = true; throw error; }
+    });
+  }
+
+  function icon(name) {
+    const span = document.createElement("span");
+    span.className = "material-symbols-outlined text-[20px]";
+    span.textContent = name;
+    return span;
+  }
+
+  function button(iconName, label, action) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "btn-icon";
+    el.title = label;
+    el.setAttribute("aria-label", label);
+    el.append(icon(iconName));
+    el.addEventListener("click", action);
+    return el;
+  }
+
+  function line(row) {
+    const li = document.createElement("li");
+    li.className = "card !p-3 flex items-start gap-3";
+
+    const picture = document.createElement("button");
+    picture.type = "button";
+    picture.className = "flex-shrink-0 w-24 h-24 rounded-xl overflow-hidden bg-surface-container-highest";
+    const img = document.createElement("img");
+    img.className = "w-full h-full object-cover";
+    img.loading = "lazy";
+    const paint = function () {
+      img.src = thumbs[row.image] || "";
+      img.alt = "Ảnh " + row.image;
+      picture.setAttribute("aria-label", "Đổi ảnh, đang là ảnh " + row.image);
+    };
+    paint();
+    picture.append(img);
+    picture.addEventListener("click", () => pick(row, paint));
+
+    const middle = document.createElement("div");
+    middle.className = "flex-1 min-w-0";
+    const text = document.createElement("textarea");
+    text.className = "input";
+    text.rows = 2;
+    text.maxLength = MAX_CHARS;
+    text.style.fieldSizing = "content";   // tự cao theo chữ
+    text.value = row.text;
+    text.setAttribute("aria-label", "Lời kể");
+    text.addEventListener("input", function () { row.text = text.value; changed(); });
+    const label = document.createElement("label");
+    label.className = "inline-flex items-center gap-2 mt-1.5 font-label-sm text-label-sm tracking-normal text-on-surface-variant";
+    const scene = document.createElement("input");
+    scene.type = "checkbox";
+    scene.className = "accent-primary";
+    scene.checked = row.scene;
+    scene.addEventListener("change", function () { row.scene = scene.checked; changed(); });
+    label.append(scene, "Bắt đầu cảnh mới");
+    middle.append(text, label);
+
+    const tools = document.createElement("div");
+    tools.className = "flex flex-col";
+    tools.append(
+      button("add", "Thêm dòng bên dưới", function () {
+        const fresh = { text: "", image: row.image, scene: false };
+        rows.splice(rows.indexOf(row) + 1, 0, fresh);
+        const el = line(fresh);
+        li.after(el);
+        el.querySelector("textarea").focus();
+        changed();
+      }),
+      button("delete", "Xoá dòng", function () {
+        rows.splice(rows.indexOf(row), 1);
+        li.remove();
+        changed();
+      }));
+    li.append(picture, middle, tools);
+    return li;
+  }
+
+  function draw() {
+    rowsBox.replaceChildren(...rows.map(line));
+    stats();
+  }
+
+  // ── Chọn ảnh ───────────────────────────────────────────
+  function pick(row, paint) {
+    $("pickerGrid").replaceChildren(...project.pages.map(function (page) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.title = page.scene;
+      el.className = "relative rounded-xl overflow-hidden border-2 " + (page.n === row.image ? "border-primary" : "border-transparent");
+      const img = document.createElement("img");
+      img.src = thumbs[page.n] || "";
+      img.alt = "Ảnh " + page.n;
+      img.loading = "lazy";
+      img.className = "w-full h-32 object-cover";
+      const number = document.createElement("span");
+      number.className = "absolute left-1 bottom-1 px-1.5 rounded bg-black/70 text-white text-label-sm tabular";
+      number.textContent = page.n;
+      el.append(img, number);
+      el.addEventListener("click", function () {
+        row.image = page.n;
+        paint();
+        changed();
+        $("picker").close();
+      });
+      return el;
+    }));
+    $("picker").showModal();
+    const current = $("pickerGrid").querySelector(".border-primary");
+    if (current) current.scrollIntoView({ block: "center" });
+  }
+  $("pickerClose").addEventListener("click", () => $("picker").close());
+
+  // ── Nút trên cùng ──────────────────────────────────────
+  $("rewriteButton").addEventListener("click", function () {
+    $("newHint").value = project.hint;
+    $("newScript").value = project.script;
+    $("rewriteDialog").returnValue = "";
+    $("rewriteDialog").showModal();
+  });
+  $("rewriteDialog").addEventListener("close", async function () {
+    if (this.returnValue !== "ok") return;
+    clearTimeout(timer);
+    await saving.catch(() => {});
+    dirty = false;
+    start($("newHint").value, $("newScript").value);
+  });
+
+  $("deleteButton").addEventListener("click", async function () {
+    const ok = await Nora.confirm({ title: "Xoá chương này?", confirmLabel: "Xoá",
+      message: "Ảnh và lời kể sẽ mất. Video đã dựng vẫn còn trong Lịch sử." });
+    if (!ok) return;
+    try {
+      clearTimeout(timer);
+      await call("DELETE", "/" + project.id);
+      dirty = false;
+      location.href = "/review-truyen";
+    } catch (error) { Nora.toast(error.message, "error"); }
+  });
+
+  $("renderButton").addEventListener("click", async function () {
+    this.disabled = true;
+    try {
+      await save();
+      const job = await call("POST", "/" + project.id + "/render");
+      location.href = job.url;
+    } catch (error) {
+      Nora.toast(error.message, "error");
+      this.disabled = false;
+    }
+  });
+
+  show();
+  load().then(show);
+  if (project.status === "working") setTimeout(poll, 3000);
+})();
+</script>
+{% endblock %}
