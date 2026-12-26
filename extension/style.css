@@ -1,0 +1,16 @@
+#nora-panel { position: fixed; right: 20px; bottom: 20px; z-index: 2100; display: flex; flex-direction: column; gap: 8px;
+  width: 250px; padding: 12px; border-radius: 14px; background: #161616; border: 1px solid #333; color: #eee;
+  font: 13px/1.45 Roboto, Arial, sans-serif; box-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
+#nora-panel button { padding: 9px 12px; border: 0; border-radius: 10px; background: #b9ff4b; color: #111;
+  font: 600 14px Roboto, Arial, sans-serif; cursor: pointer; }
+#nora-panel button:disabled { background: #3a3a3a; color: #aaa; cursor: default; }
+#nora-panel button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#nora-panel [hidden] { display: none !important; }
+#nora-panel label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#nora-panel input[type=range] { width: 110px; accent-color: #b9ff4b; }
+#nora-panel .nora-error { color: #ff9d8a; }
+#nora-caption { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 40; width: max-content; max-width: 88%; box-sizing: border-box;
+  padding: 5px 12px; border-radius: 6px; background: rgba(0, 0, 0, .78); color: #fff; text-align: center;
+  font: 500 clamp(14px, 1.5vw, 24px)/1.35 Roboto, Arial, sans-serif; pointer-events: none; }
+#nora-caption:empty { display: none; }
+:fullscreen #nora-panel { display: none; }
