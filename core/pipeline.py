@@ -51,6 +51,8 @@ class DubbingConfig:
     gemini_model: str = "gemini-2.5-flash"
     deepseek_api_key: str = ""
     deepseek_model: str = "deepseek-flash"
+    # Link YouTube: giai đoạn 1 tự tải video về trước khi xử lý (core/video_link.py).
+    source_url: str = ""
     whisper_model: str = "base"
     # "auto" = Whisper tu nhan dang tu am thanh; hoac ma ISO cu the ("en",
     # "vi", "ja", "zh", "ko"...) khi nguoi dung tu chon vi tu nhan dang doan.

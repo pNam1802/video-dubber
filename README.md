@@ -24,6 +24,8 @@ episodes said, and publishes straight to YouTube.
   the LLM reads the whole transcript (summary + glossary of slang and proper names), so forms of
   address and names stay consistent across the video. Two styles: **Natural** or **Localized**
   (jokes and slang swapped for memes familiar in the target culture).
+- **Paste a YouTube link** instead of uploading (videos you have the rights to, up to 60 minutes).
+  YouTube blocks some videos from cloud servers; the app then asks for a file upload.
 - **Review the dialogue before synthesis:** fix misheard or awkward lines, or re-translate a single
   line (still with whole-video context) — the voice and video are built from the approved version.
 - **Many voices, with previews right in the form:**
