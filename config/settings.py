@@ -66,6 +66,8 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 # Video stock cho chế độ "stock" của "Đọc kịch bản" (core/stock_footage.py).
 # Key miễn phí: https://pixabay.com/api/docs/ (đăng nhập là thấy).
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()
+# Lồng tiếng từ link YouTube (core/video_link.py): video dài hơn mức này thì từ chối.
+LINK_MAX_MINUTES = _env_int("LINK_MAX_MINUTES", 60)
 # Nhạc nền người dùng tự tải lên ở "Đọc kịch bản" (xoá khi job xong).
 SCRIPT_MUSIC_DIR = DATA_DIR / "script_music"
 SCRIPT_MUSIC_MAX_MB = _env_int("SCRIPT_MUSIC_MAX_MB", 30)

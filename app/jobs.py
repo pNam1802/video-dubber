@@ -20,10 +20,11 @@ from app.mailer import notify_job_status
 from app.models import Job, JobStatus, TranscriptSegment, utcnow
 from app.quota import estimate_cost, estimate_cpu_cost, estimate_image_cost
 from app.storage import commit_volume
-from config.settings import JOB_RUNNER, MODAL_APP_NAME
+from config.settings import JOB_RUNNER, LINK_MAX_MINUTES, MAX_UPLOAD_MB, MODAL_APP_NAME
 from core.pipeline import DubbingConfig, DubbingPipeline
 from core.transcriber import Segment
 from core.translator.llm_common import estimate_llm_cost
+from core.video_link import VideoLinkError, download
 
 
 # ── Điều phối ────────────────────────────────────────────────────
@@ -211,6 +212,27 @@ def run_job(flask_app: Flask, job_id: int, video_path: Path, config: DubbingConf
                 return
             current.progress = percent
             current.message = message[:500]
+            db.session.commit()
+
+        if config.source_url:
+            try:
+                title = download(config.source_url, Path(video_path), LINK_MAX_MINUTES, MAX_UPLOAD_MB, on_progress)
+            except VideoLinkError as exc:
+                job = db.session.get(Job, job_id)
+                if job is not None and job.status != JobStatus.CANCELLED:
+                    job.status = JobStatus.FAILED
+                    job.progress = 0
+                    job.error = job.message = str(exc)[:500]
+                    job.finished_at = utcnow()
+                    db.session.commit()
+                    notify_job_status(job, "failed")
+                return
+            job = db.session.get(Job, job_id)
+            if job is None or job.status == JobStatus.CANCELLED:
+                _cleanup_upload(flask_app, Path(video_path))
+                return
+            job.source_filename = title[:200]
+            job.file_size = Path(video_path).stat().st_size
             db.session.commit()
 
         result = DubbingPipeline(config).transcribe_and_translate(video_path, progress_cb=on_progress)

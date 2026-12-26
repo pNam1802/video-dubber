@@ -47,6 +47,7 @@ from core.script_reader import split_script
 from core.shorts import ASPECTS, wants_music
 from core.transcriber import Segment
 from core.translator import get_translator
+from core.video_link import youtube_id
 from core.translator.llm_common import TRANSLATION_STYLES
 from core.translator.llm_common import estimate_llm_cost
 
@@ -93,12 +94,19 @@ def upload_voice_sample():
 @limiter.limit(RATELIMIT_UPLOAD)
 def upload_video():
     video = request.files.get("video")
-    if not video or not video.filename:
-        return jsonify({"error": "Vui lòng chọn file video."}), 400
-
-    ext = Path(video.filename).suffix.lower()
-    if ext not in ALLOWED_VIDEO_EXTENSIONS:
-        return jsonify({"error": "Định dạng video không được hỗ trợ."}), 400
+    video_url = request.form.get("video_url", "").strip()
+    link_id = None
+    if video and video.filename:
+        if Path(video.filename).suffix.lower() not in ALLOWED_VIDEO_EXTENSIONS:
+            return jsonify({"error": "Định dạng video không được hỗ trợ."}), 400
+    elif video_url:
+        link_id = youtube_id(video_url)
+        if not link_id:
+            return jsonify({"error": "Link không hợp lệ — hãy dán link một video YouTube."}), 400
+        if request.form.get("video_rights") != "1":
+            return jsonify({"error": "Hãy xác nhận bạn có quyền dùng video này."}), 400
+    else:
+        return jsonify({"error": "Vui lòng chọn file video hoặc dán link YouTube."}), 400
 
     translator_engine = _pick("translator_engine", ALLOWED_TRANSLATORS, "deepseek")
     target_language = _pick("target_language", ALLOWED_TARGET_LANGUAGES, "vi")
@@ -149,20 +157,24 @@ def upload_video():
     if not quota.allowed:
         return jsonify({"error": quota.reason, "code": 429, "quota": quota.kind}), 429
 
-    safe_name = secure_filename(video.filename)
-    upload_path = UPLOAD_DIR / f"{uuid.uuid4().hex}_{safe_name}"
-    video.save(upload_path)
-
-    # Container GPU doc file nay qua Volume nen phai commit truoc khi spawn.
-    commit_uploads()
+    if link_id:
+        # File chưa có: giai đoạn 1 tải về đúng đường dẫn này (app/jobs.run_job).
+        upload_path = UPLOAD_DIR / f"{uuid.uuid4().hex}_{link_id}.mp4"
+        source_filename, file_size = f"YouTube {link_id}", 0
+    else:
+        upload_path = UPLOAD_DIR / f"{uuid.uuid4().hex}_{secure_filename(video.filename)}"
+        video.save(upload_path)
+        source_filename, file_size = video.filename, upload_path.stat().st_size
+        # Container GPU doc file nay qua Volume nen phai commit truoc khi spawn.
+        commit_uploads()
 
     job = Job(
         user_id=current_user.id,
         status=JobStatus.QUEUED,
         progress=1,
         message="Đã nhận video, đang khởi tạo tác vụ...",
-        source_filename=video.filename,
-        file_size=upload_path.stat().st_size,
+        source_filename=source_filename,
+        file_size=file_size,
         # Luu lai duong dan that su tren dia/Volume: can dung o buoc duyet
         # transcript (giai doan 2 doc lai tu day, xem app/jobs.py) va o
         # /api/jobs (danh sach) neu can don file cua job bi bo do.
@@ -191,6 +203,7 @@ def upload_video():
         gemini_model=request.form.get("gemini_model", GEMINI_MODEL) or GEMINI_MODEL,
         deepseek_api_key=deepseek_api_key,
         deepseek_model=request.form.get("deepseek_model", DEEPSEEK_MODEL) or DEEPSEEK_MODEL,
+        source_url=f"https://www.youtube.com/watch?v={link_id}" if link_id else "",
         whisper_model=whisper_model,
         source_language=source_language,
         target_language=target_language,

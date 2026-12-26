@@ -259,6 +259,22 @@
       </div>
     </label>
 
+    {# Dán link YouTube thay cho tải file: máy chủ tự lấy video (core/video_link.py). #}
+    <div id="linkBox" class="flex flex-col gap-3">
+      <label class="flex flex-col gap-2">
+        <span class="field-label !mb-0">Hoặc dán link YouTube</span>
+        <input type="url" name="video_url" id="videoUrl" class="input" autocomplete="off" inputmode="url"
+          placeholder="https://www.youtube.com/watch?v=...">
+      </label>
+      <label id="videoRightsRow" class="hidden items-start gap-2 cursor-pointer">
+        <input type="checkbox" name="video_rights" id="videoRights" value="1" class="w-4 h-4 mt-0.5">
+        <span class="font-label-sm text-label-sm text-on-surface">
+          Tôi có quyền dùng video này (video của tôi hoặc đã được cho phép) và tự chịu trách nhiệm về bản quyền.
+        </span>
+      </label>
+      <p id="videoUrlHint" class="hidden font-label-sm text-label-sm text-on-surface-variant"></p>
+    </div>
+
     <div id="filePreview"
       class="hidden bg-surface-container-high rounded-2xl p-3 flex items-center justify-between gap-3 border border-outline-variant/50">
       <div class="flex items-center gap-4 min-w-0">
@@ -860,6 +876,29 @@
     const SCRIPT_MAX_CHARS = {{ script_max_chars }};
     let mode = "video";
 
+    // Khớp core/video_link.youtube_id — server vẫn là nơi quyết định.
+    const YOUTUBE_LINK = /^(https?:\/\/)?(youtu\.be\/|((www|m|music)\.)?youtube\.com\/(watch\?(.*&)?v=|shorts\/|live\/|embed\/))[\w-]{11}(?![\w-])/i;
+    const videoUrl = document.getElementById("videoUrl");
+    const videoRights = document.getElementById("videoRights");
+
+    /** Vẽ lại ô dán link; true khi link hợp lệ và đã xác nhận quyền dùng. Đã chọn file thì ẩn. */
+    function syncLink(file) {
+      const text = videoUrl.value.trim();
+      const valid = YOUTUBE_LINK.test(text);
+      document.getElementById("linkBox").classList.toggle("hidden", Boolean(file));
+      const row = document.getElementById("videoRightsRow");
+      row.classList.toggle("hidden", !valid);
+      row.classList.toggle("flex", valid);
+      const hint = document.getElementById("videoUrlHint");
+      hint.classList.toggle("hidden", !text);
+      hint.textContent = valid
+        ? "Video tối đa {{ link_max_minutes }} phút. Có video YouTube không cho lấy bằng link, khi đó bạn tải file lên nhé."
+        : "Chỉ nhận link một video YouTube.";
+      return valid && videoRights.checked;
+    }
+    videoUrl.addEventListener("input", syncSubmit);
+    videoRights.addEventListener("change", syncSubmit);
+
     function syncSubmit() {
       if (mode === "script") {
         const length = scriptInput.value.trim().length;
@@ -867,8 +906,9 @@
         submitHint.textContent = length ? "" : "Dán kịch bản trước";
       } else {
         const file = fileInput.files[0];
-        submitBtn.disabled = !file || Boolean(fileError(file));
-        submitHint.textContent = file ? "" : "Chọn video để bắt đầu";
+        const link = syncLink(file);
+        submitBtn.disabled = file ? Boolean(fileError(file)) : !link;
+        submitHint.textContent = file || link ? "" : "Chọn video hoặc dán link để bắt đầu";
       }
       // Chế độ video: bước 2–3 chỉ hiện khi đã có file hợp lệ.
       const ready = mode === "script" || !submitBtn.disabled;
@@ -1053,13 +1093,13 @@
       }
       document.getElementById("submitLabel").textContent = "Đang tải lên...";
       uploadStatus.classList.remove("hidden");
-      uploadStatus.textContent = "Đang tải video lên...";
+      uploadStatus.textContent = fileInput.files.length ? "Đang tải video lên..." : "Đang gửi link...";
 
       // XHR để có tiến trình upload thật; fetch() không làm được việc này.
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/upload");
       xhr.upload.addEventListener("progress", function (evt) {
-        if (evt.lengthComputable) {
+        if (evt.lengthComputable && fileInput.files.length) {
           const pct = Math.round(evt.loaded / evt.total * 100);
           uploadStatus.textContent = "Đang tải video lên... " + pct + "%";
         }
