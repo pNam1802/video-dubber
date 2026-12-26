@@ -277,6 +277,17 @@ class Composer:
             data_volume.commit()
 
     @modal.method()
+    def run_watch(self, job_id: int, rows: list, duration: float) -> None:
+        """Tiện ích nghe YouTube (app/watch.py): dịch bản chép lời, gọi VoiceCloner đọc từng phần."""
+        from app import create_app
+        from app.watch import run_watch_job
+
+        try:
+            run_watch_job(create_app(), job_id, rows, duration)
+        finally:
+            data_volume.commit()
+
+    @modal.method()
     def run_studio(self, kind: str, target_id: int) -> None:
         """"Xưởng kịch bản" (app/studio.py): một bước LLM của agent viết kịch bản.
         Chỉ đọc/ghi Postgres, không đụng volume."""

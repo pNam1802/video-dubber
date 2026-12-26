@@ -1,10 +1,9 @@
-# Tiện ích Nora cho YouTube (bản thử)
+# Tiện ích Nora — nghe YouTube bằng tiếng Việt
 
-Nghe video YouTube bằng giọng Nora: đọc "Bản chép lời" của video, dịch, rồi phát giọng Việt đè lên
-video đang xem. Không tải video. Chỉ chạy với máy chủ thử nghiệm trên chính máy này.
+Đọc "Bản chép lời" của video đang xem, gửi về web Nora để dịch và đọc (`app/watch.py`, `core/watch_voice.py`),
+rồi phát giọng Việt đè lên video. Không tải video.
 
-1. `python extension/dev_server.py` (cần `modal setup`; Windows thêm `PYTHONUTF8=1`), để cửa sổ mở.
-2. Mở `chrome://extensions` → bật **Chế độ dành cho nhà phát triển** → **Tải tiện ích đã giải nén** → chọn thư mục `extension`.
-3. Mở một video YouTube có phụ đề, bấm **Nghe tiếng Việt**.
+Người dùng cài theo trang `/nghe-youtube` của web. Khi sửa code: mở `chrome://extensions` → **Tải tiện ích đã
+giải nén** → chọn thư mục này; sửa xong bấm nút tải lại của tiện ích rồi tải lại trang YouTube.
 
-Giọng đã làm được lưu ở `data/extension_cache/<mã video>`, mở lại không tốn thêm.
+Địa chỉ máy chủ lấy từ `host_permissions` trong `manifest.json`.

@@ -16,7 +16,7 @@ from sqlalchemy import text
 
 from app.extensions import db
 from app.legal import PRIVACY, TERMS, UPDATED
-from app.models import Job, JobStatus
+from app.models import Job, JobKind, JobStatus
 from app.permissions import require_admin_page
 from app.quota import get_usage
 from app.storage import locate_file
@@ -67,6 +67,7 @@ def _utc_iso(value) -> str | None:
 def _recent_outputs(limit: int = 8) -> list[dict[str, str | None]]:
     jobs = (
         Job.query.filter_by(user_id=current_user.id, status=JobStatus.DONE)
+        .filter(Job.kind != JobKind.WATCH)
         .order_by(Job.created_at.desc())
         .limit(limit)
         .all()
@@ -279,7 +280,7 @@ def admin_system():
 def job_detail(job_id: int):
     """Trang riêng cho một job: chia sẻ được link, tải lại trang không mất tiến trình."""
     job = Job.query.filter_by(id=job_id, user_id=current_user.id).first()
-    if job is None:
+    if job is None or job.kind == JobKind.WATCH:
         abort(404)
     return render_template("job.html", job=job)
 

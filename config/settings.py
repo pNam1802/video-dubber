@@ -68,6 +68,8 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()
 # Lồng tiếng từ link YouTube (core/video_link.py): video dài hơn mức này thì từ chối.
 LINK_MAX_MINUTES = _env_int("LINK_MAX_MINUTES", 60)
+# Tiện ích nghe YouTube (app/watch.py).
+WATCH_MAX_MINUTES = _env_int("WATCH_MAX_MINUTES", 30)
 # Nhạc nền người dùng tự tải lên ở "Đọc kịch bản" (xoá khi job xong).
 SCRIPT_MUSIC_DIR = DATA_DIR / "script_music"
 SCRIPT_MUSIC_MAX_MB = _env_int("SCRIPT_MUSIC_MAX_MB", 30)

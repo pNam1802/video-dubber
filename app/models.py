@@ -46,6 +46,9 @@ class JobKind:
     VIDEO = "video"
     #: Đọc kịch bản dán vào: chỉ đọc, kết quả là mp3 + SRT (core/script_reader.py).
     SCRIPT = "script"
+    #: Nghe YouTube qua tiện ích trình duyệt (app/watch.py): không có video ra, không hiện ở Lịch sử.
+    #: video_name giữ khoá của video để người sau dùng lại.
+    WATCH = "watch"
 
 
 class Role:

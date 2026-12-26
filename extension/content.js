@@ -3,10 +3,14 @@
 (function () {
   const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   const call = function (msg) { return chrome.runtime.sendMessage(msg); };
+  const READING = "Đang đọc bằng giọng Nora (AI).";
   const videoId = function () { return location.pathname === "/watch" ? new URLSearchParams(location.search).get("v") : null; };
 
   let run = 0;            // tăng khi đổi video: việc đang dở của video cũ tự dừng
   let clips = [];         // [{start, end, text, audio}]
+  let cues = null;        // bản chép lời của video đang mở
+  let complete = false;   // đã nạp hết các phần chưa
+  let holding = false;    // đang tạm dừng video để chờ Nora đọc tới
   let on = false, playing = null, timer = null, originalVolume = null;
 
   // ── Giao diện ────────────────────────────────────────
@@ -14,8 +18,10 @@
   panel.id = "nora-panel";
   panel.innerHTML =
     '<button type="button">Nghe tiếng Việt</button><div class="nora-status" role="status" hidden></div>' +
+    '<button type="button" class="nora-login" hidden>Đăng nhập Nora</button>' +
     '<label hidden>Tiếng gốc <input type="range" min="0" max="60" value="12"></label>' +
     '<label hidden>Hiện phụ đề Việt <input type="checkbox" checked></label>';
+  const login = panel.querySelector(".nora-login");
   const button = panel.querySelector("button"), status = panel.querySelector(".nora-status");
   const duck = panel.querySelector("input[type=range]"), showText = panel.querySelector("input[type=checkbox]");
   const caption = document.createElement("div");
@@ -40,8 +46,13 @@
     return { start: start, text: rest.join(" ").replace(/\s+/g, " ") };
   }
 
+  // Bảng đã đóng vẫn còn dòng trong trang (có khi của video trước): chỉ tính dòng đang hiện.
+  function shownRows() {
+    return Array.from(document.querySelectorAll(ROWS)).filter(function (row) { return row.offsetParent; });
+  }
+
   async function readTranscript() {
-    let rows = document.querySelectorAll(ROWS);
+    let rows = shownRows();
     if (!rows.length) {
       const expand = document.querySelector("#description #expand, tp-yt-paper-button#expand");
       if (expand) expand.click();
@@ -52,11 +63,11 @@
       }
       if (!open) throw new Error("Video này không có bản chép lời nên chưa nghe tiếng Việt được.");
       open.click();
-      for (let i = 0; i < 40 && !rows.length; i++) { await wait(300); rows = document.querySelectorAll(ROWS); }
+      for (let i = 0; i < 40 && !rows.length; i++) { await wait(300); rows = shownRows(); }
     }
     let count = -1;       // đợi danh sách nạp xong
-    while (count !== rows.length) { count = rows.length; await wait(500); rows = document.querySelectorAll(ROWS); }
-    const cues = Array.from(rows).map(parseRow).filter(function (c) { return c && c.text; });
+    while (count !== rows.length) { count = rows.length; await wait(500); rows = shownRows(); }
+    const cues = rows.map(parseRow).filter(function (c) { return c && c.text; });
     if (!cues.length) throw new Error("Không đọc được bản chép lời của video này.");
     const close = document.querySelector('ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"] #visibility-button button');
     if (close) close.click();
@@ -64,37 +75,76 @@
   }
 
   // ── Chuẩn bị giọng ───────────────────────────────────
+  // Mạng chập chờn thì thử lại vài lần, lỗi thật thì báo luôn.
+  async function ask(msg) {
+    let answer;
+    for (let i = 0; i < 4; i++) {
+      answer = await call(msg);
+      if (!answer.offline) break;
+      await wait(2000);
+    }
+    if (answer.login) login.hidden = false;
+    if (answer.error) throw new Error(answer.error);
+    return answer;
+  }
+
+  function addPart(part) {
+    part.clips.forEach(function (clip) {
+      const bytes = Uint8Array.from(atob(clip.audio), function (c) { return c.charCodeAt(0); });
+      clips.push({ start: clip.start, end: clip.end, text: clip.text,
+                   audio: new Audio(URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }))) });
+    });
+  }
+
   async function prepare() {
     const mine = ++run, id = videoId(), video = document.querySelector("#movie_player video");
+    const player = document.querySelector("#movie_player");
     button.disabled = true;
+    login.hidden = true;
+    dropClips();
     say("Đang đọc bản chép lời...");
     try {
-      const cues = await readTranscript();
-      let job = await call({ path: "/dub", body: { video_id: id, duration: video.duration, cues: cues } });
-      while (!job.error && !job.clips) {
+      // Lúc quảng cáo, video.duration là của quảng cáo; video chưa nạp thì là NaN.
+      while (player.classList.contains("ad-showing") || !(video.duration > 0)) {
         if (mine !== run) return;
-        say(job.message);
+        say(player.classList.contains("ad-showing") ? "Đang chờ hết quảng cáo..." : "Đang chờ video tải...");
+        await wait(500);
+      }
+      const read = cues || await readTranscript();
+      if (mine !== run) return;
+      cues = read;          // bấm lại (vd sau khi đăng nhập) thì khỏi mở bảng lần nữa
+      const title = document.title.replace(/^\(\d+\) /, "").replace(/ - YouTube$/, "");
+      let job = await ask({ path: "/api/watch", body: { video_id: id, title: title, duration: video.duration, cues: cues } });
+      let loaded = 0;
+      while (true) {
+        while (loaded < job.parts) {
+          const part = await ask({ path: "/api/watch/" + job.key + "/" + loaded });
+          if (mine !== run) return;
+          addPart(part);
+          loaded++;
+          if (loaded === 1) { button.disabled = false; turn(true); }
+        }
+        if (job.status === "done") break;
+        if (!loaded) say(job.message);
         await wait(1500);
-        job = await call({ path: "/dub/" + id });
-      }
-      if (job.error) throw new Error(job.error);
-      const loaded = [];
-      for (const clip of job.clips) {
-        const file = await call({ path: clip.audio, audio: true });
         if (mine !== run) return;
-        if (file.error) throw new Error(file.error);
-        const bytes = Uint8Array.from(atob(file.base64), function (c) { return c.charCodeAt(0); });
-        loaded.push({ start: clip.start, end: clip.end, text: clip.text,
-                      audio: new Audio(URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }))) });
-        say("Đang nạp giọng... " + loaded.length + "/" + job.clips.length);
+        job = await ask({ path: "/api/watch/" + job.key });
+        if (mine !== run) return;
       }
-      clips = loaded;
-      turn(true);
+      complete = true;
     } catch (err) {
-      if (mine === run) say(err.message, true);
+      if (mine !== run) return;
+      complete = true;      // không chờ thêm phần nào nữa
+      say(clips.length ? "Nora dừng giữa chừng: " + err.message : err.message, true);
     } finally {
       if (mine === run) button.disabled = false;
     }
+  }
+
+  function dropClips() {
+    clips.forEach(function (c) { URL.revokeObjectURL(c.audio.src); });
+    clips = [];
+    complete = false;
   }
 
   // ── Phát khớp video ──────────────────────────────────
@@ -110,6 +160,17 @@
     if (caption.parentElement !== player) player.append(caption);
     video.volume = duck.value / 100;
     const t = video.currentTime;
+    // Xem tới chỗ Nora chưa đọc: dừng video chờ, như khi mạng tải chậm.
+    const behind = !complete && t >= clips[clips.length - 1].end;
+    if (behind && !video.paused) {
+      holding = true;
+      video.pause();
+      say("Đang chờ Nora đọc tiếp...");
+    } else if (!behind && holding) {
+      holding = false;
+      video.play();
+      if (!status.classList.contains("nora-error")) say(READING);
+    }
     const clip = clips.find(function (c) { return t >= c.start && t < c.end; }) || null;
     caption.textContent = clip && showText.checked ? clip.text : "";
     if (video.paused || video.readyState < 3) { if (playing) playing.audio.pause(); return; }
@@ -137,9 +198,11 @@
     if (on) timer = setInterval(tick, 100);
     button.textContent = on ? "Tắt giọng Việt" : "Nghe tiếng Việt";
     panel.querySelectorAll("label").forEach(function (el) { el.hidden = !on; });
-    say(on ? "Đang đọc bằng giọng Nora (AI)." : "");
+    if (!on && holding) { holding = false; if (video) video.play(); }
+    say(on ? READING : "");
   }
 
+  login.addEventListener("click", function () { call({ login: true }); });
   button.addEventListener("click", function () {
     if (clips.length) turn(!on); else prepare();
   });
@@ -149,9 +212,11 @@
     if (videoId() === current) return;
     current = videoId();
     run++;
+    cues = null;
+    holding = false;
     turn(false);
-    clips.forEach(function (c) { URL.revokeObjectURL(c.audio.src); });
-    clips = [];
+    login.hidden = true;
+    dropClips();
     button.disabled = false;
     panel.style.display = current ? "" : "none";
   }
