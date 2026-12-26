@@ -417,7 +417,7 @@ def suggest_music():
 @login_required
 def list_jobs():
     """Lịch sử job của chính người dùng, có lọc và phân trang."""
-    query = Job.query.filter_by(user_id=current_user.id)
+    query = Job.query.filter(Job.user_id == current_user.id, Job.kind != JobKind.WATCH)
 
     status = request.args.get("status", "").strip()
     if status and status != "all":

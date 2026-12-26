@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block title %}Nghe YouTube · Nora{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto w-full flex flex-col gap-lg">
+  <div>
+    <h2 class="font-headline-xl text-headline-xl text-on-surface">Nghe YouTube bằng tiếng Việt</h2>
+    <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">
+      Cài tiện ích Nora vào Chrome, Cốc Cốc hoặc Edge trên máy tính. Khi xem YouTube, bấm một nút là nghe giọng Nora
+      kèm phụ đề tiếng Việt, không cần tải video.
+    </p>
+  </div>
+  <section class="card flex flex-col gap-md">
+    <a href="{{ url_for('watch.download') }}" class="btn-primary self-start inline-flex items-center gap-2">
+      <span class="material-symbols-outlined text-[20px]">download</span>Tải tiện ích
+    </a>
+    <ol class="list-decimal pl-5 flex flex-col gap-2 font-body-md text-body-md text-on-surface">
+      <li>Giải nén file vừa tải, để thư mục ở chỗ cố định. Xoá thư mục thì tiện ích cũng mất.</li>
+      <li>Mở <code>chrome://extensions</code> (Cốc Cốc: <code>coccoc://extensions</code>, Edge: <code>edge://extensions</code>).</li>
+      <li>Bật <b>Chế độ dành cho nhà phát triển</b>, bấm <b>Tải tiện ích đã giải nén</b> rồi chọn thư mục <code>nora-extension</code>.</li>
+      <li>Mở lại trang YouTube, chọn một video và bấm <b>Nghe tiếng Việt</b> ở góc dưới bên phải.</li>
+    </ol>
+  </section>
+  <section class="card">
+    <ul class="list-disc pl-5 flex flex-col gap-2 font-body-md text-body-md text-on-surface-variant">
+      <li>Video cần có bản chép lời (phụ đề) và dài tối đa {{ max_minutes }} phút.</li>
+      <li>Mỗi video mới tính một lượt trong hạn mức hằng ngày. Video đã có người làm thì không tính lượt.</li>
+      <li>Tiện ích dùng tài khoản Nora đang đăng nhập trên trình duyệt này, và chỉ gửi bản chép lời khi bạn bấm nút.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}
