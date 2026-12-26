@@ -541,3 +541,35 @@ class Idea(db.Model):
                 "angle": self.angle, "key_points": self.key_points or [], "sources": self.sources or [],
                 "status": self.status, "episode_id": self.episode_id,
                 "created_at": self.created_at.isoformat() if self.created_at else None}
+
+
+class ComicStatus:
+    UPLOADING = "uploading"   # đang nhận ảnh
+    WORKING = "working"       # AI đang xem ảnh / viết lời kể
+    READY = "ready"           # có lời kể, người dùng sửa được
+    FAILED = "failed"
+
+
+class ComicProject(db.Model):
+    """"Review truyện" (app/comic.py): ảnh một chương truyện, lời kể từng dòng và video đã dựng.
+    Ảnh nằm ở DATA_DIR/comic/<id>/."""
+
+    __tablename__ = "comic_project"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    #: Ghi chú cho AI: tên nhân vật, chuyện chương trước.
+    hint = db.Column(db.Text, nullable=False, default="", server_default="")
+    #: Lời kể người dùng tự viết; trống = AI viết.
+    script = db.Column(db.Text, nullable=False, default="", server_default="")
+    status = db.Column(db.String(12), nullable=False, default=ComicStatus.UPLOADING, server_default=ComicStatus.UPLOADING)
+    progress = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    message = db.Column(db.String(500), nullable=False, default="", server_default="")
+    #: Ghi chú AI cho từng ảnh (core/comic.read_pages) và lời kể [{"text", "image", "scene"}].
+    pages = db.Column(db.JSON, nullable=False, default=list)
+    rows = db.Column(db.JSON, nullable=False, default=list)
+    ai_cost_usd = db.Column(db.Float, nullable=False, default=0.0, server_default="0")
+    job_id = db.Column(db.Integer, db.ForeignKey("job.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)

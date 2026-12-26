@@ -91,6 +91,9 @@ class DubbingConfig:
     # Kiểu khác bật script_music thì đây là bài người dùng tự tải lên (None = bản có sẵn).
     explainer_quality: str = "720p"
     background_music: Optional[str] = None
+    # Chế độ "comic" (Review truyện, app/comic.py): ảnh của từng câu, {"shots": [[[ảnh, mốc 0-1], ...], ...],
+    # "pictures": {"<ảnh>": {"path", "box", "focus"}}}.
+    comic: Optional[dict] = None
     original_volume: float = 0.0            # 0.0 – 1.0
     subtitle_mode: str = "bilingual"        # "bilingual" | "target" | "source" | "none"
     # API dich hong thi lui ve MarianMT (chay offline) thay vi hong ca job.
@@ -479,7 +482,9 @@ class DubbingPipeline:
             result.timings["tts"] = round(time.time() - t0, 2)
 
             output = output_audio
-            if cfg.script_images != "none" and timings:
+            if cfg.comic and timings:
+                output = self._render_comic(segments, synthesized, timings, output_audio, job_temp_dir, _progress)
+            elif cfg.script_images != "none" and timings:
                 output = self._illustrate_script(synthesized, timings, output_audio, job_temp_dir, result, _progress)
 
             _progress(100, "✅ Hoàn tất!")
@@ -499,6 +504,24 @@ class DubbingPipeline:
                 shutil.rmtree(job_temp_dir, ignore_errors=True)
 
         return result
+
+    def _render_comic(self, segments, synthesized, timings, audio: Path, work_dir: Path, progress) -> Path:
+        """Review truyện: ảnh người dùng tải lên + giọng đọc -> mp4. Lỗi thì hỏng cả job, vì mp3 trơn không dùng được."""
+        from core.comic import render
+
+        order = {id(seg): k for k, seg in enumerate(segments)}
+        video = audio.with_suffix(".mp4")
+        try:
+            render([{"text": seg.translated or seg.text, "shots": self.config.comic["shots"][order[id(seg)]]}
+                    for seg, _ in synthesized],
+                   timings, {int(n): picture for n, picture in self.config.comic["pictures"].items()},
+                   audio, video, work_dir / "comic", progress)
+        except Exception:
+            video.unlink(missing_ok=True)
+            raise
+        finally:
+            audio.unlink(missing_ok=True)
+        return video
 
     def _illustrate_script(self, synthesized, timings, audio: Path, work_dir: Path,
                            result: DubbingResult, progress) -> Path:
