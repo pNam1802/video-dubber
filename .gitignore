@@ -78,3 +78,6 @@ node_modules/
 core/episodes/private/
 core/episodes/ccarp_m*
 data/ccarp/
+
+# Giọng mẫu khách gửi: repo công khai nên chỉ giữ trên máy deploy.
+core/voices/havy.wav

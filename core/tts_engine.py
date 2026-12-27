@@ -30,6 +30,7 @@ from config.settings import (
 	GEMINI_TTS_RPM,
 	GEMINI_TTS_STYLES,
 	NARRATOR_VOICE_REF,
+	HAVY_VOICE_REF,
 	NORA_VOICE_REF,
 	TEMP_DIR,
 	TTS_CONCURRENCY,
@@ -45,6 +46,7 @@ from utils.proc import run_command
 # chung video — nen thu lai nhieu hon va gian cach dai hon truoc khi bo cuoc.
 _EDGE_ATTEMPTS = 6
 # Giọng Chatterbox clone từ file mẫu đi kèm mã nguồn (core/voices/).
+BUNDLED_VIENEU_REFS = {"@nora": NORA_VOICE_REF, "@havy": HAVY_VOICE_REF}
 BUNDLED_CHATTERBOX_REFS = {"@narrator": NARRATOR_VOICE_REF, "@audioview": AUDIOVIEW_VOICE_REF}
 
 
@@ -485,7 +487,7 @@ class TTSEngine:
 		name = self.voice_name or "@nora"
 		if not name.startswith("@"):
 			return name, None
-		ref = NORA_VOICE_REF if name == "@nora" else self.ref_audio
+		ref = BUNDLED_VIENEU_REFS.get(name, self.ref_audio)
 		if ref is None or not Path(ref).is_file():
 			raise RuntimeError("Không tìm thấy file giọng mẫu để clone.")
 		return None, Path(ref).read_bytes()
