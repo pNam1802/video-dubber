@@ -148,6 +148,18 @@ TTS_VOICES_BY_LANGUAGE: dict[str, dict[str, dict[str, str]]] = {
 		"edge-tts": {"female": "en-US-AriaNeural", "male": "en-US-GuyNeural"},
 		"gtts": {"female": "en"},
 	},
+	"ja": {
+		"edge-tts": {"female": "ja-JP-NanamiNeural", "male": "ja-JP-KeitaNeural"},
+		"gtts": {"female": "ja"},
+	},
+	"zh": {
+		"edge-tts": {"female": "zh-CN-XiaoxiaoNeural", "male": "zh-CN-YunxiNeural"},
+		"gtts": {"female": "zh-CN"},
+	},
+	"ko": {
+		"edge-tts": {"female": "ko-KR-SunHiNeural", "male": "ko-KR-InJoonNeural"},
+		"gtts": {"female": "ko"},
+	},
 }
 # Engine chi doc duoc mot so ngon ngu: VieNeu chi tieng Viet, Chatterbox-Turbo
 # chi tieng Anh. Engine khong co ten o day doc duoc moi ngon ngu dich.

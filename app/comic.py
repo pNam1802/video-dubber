@@ -44,6 +44,19 @@ MAX_TOTAL_BYTES = 400 * 1024 * 1024
 MAX_PROJECTS = 20
 MAX_ROWS = 800
 MAX_HINT = 3000
+#: Giọng đọc theo ngôn ngữ lời kể: (engine:khoá của TTS_VOICES, tên hiện ra). Giọng đầu là mặc định.
+VOICES = {
+    "vi": [("vieneu:female", "Nora, nữ"), ("vieneu:havy", "Hạ Vy, nữ review truyện"), ("vieneu:quynhanh", "Quỳnh Anh, nữ đọc truyện"),
+           ("vieneu:ngochuyen", "Ngọc Huyền, nữ"), ("vieneu:myduyen", "Mỹ Duyên, nữ miền Nam"),
+           ("vieneu:kimthanh", "Kim Thanh, nữ miền Nam"), ("vieneu:male", "Thiện Minh, nam kể chuyện"),
+           ("vieneu:ductri", "Đức Trí, nam miền Nam"), ("vieneu:mine", "Giọng của bạn")],
+    "en": [("chatterbox:narrator", "Narrator, kể chuyện"), ("chatterbox:audioview", "audio view mỹ"),
+           ("chatterbox:female", "Giọng nữ Chatterbox"), ("edge-tts:female", "Aria, nữ"), ("edge-tts:male", "Guy, nam"),
+           ("chatterbox:mine", "Giọng của bạn")],
+    "ja": [("edge-tts:female", "Nanami, nữ"), ("edge-tts:male", "Keita, nam")],
+    "zh": [("edge-tts:female", "Xiaoxiao, nữ"), ("edge-tts:male", "Yunxi, nam")],
+    "ko": [("edge-tts:female", "SunHi, nữ"), ("edge-tts:male", "InJoon, nam")],
+}
 #: Bước AI im lặng lâu hơn mức này coi như container đã chết, cho làm lại.
 STALE = timedelta(minutes=15)
 
@@ -76,13 +89,30 @@ def _body() -> dict:
     return body if isinstance(body, dict) else {}
 
 
+def _voices() -> dict[str, list[dict]]:
+    """Giọng chọn được của từng ngôn ngữ, kèm file nghe thử. "Giọng của bạn" chỉ hiện khi đã có giọng mẫu."""
+    from app.main import _voice_preview_urls
+
+    previews = _voice_preview_urls()
+    out: dict[str, list[dict]] = {}
+    for language, voices in VOICES.items():
+        out[language] = []
+        for voice, name in voices:
+            engine, key = voice.split(":")
+            if key == "mine" and not current_user.has_voice_sample_in(language):
+                continue
+            native = f"{language}_{key}" if engine == "edge-tts" else key
+            out[language].append({"id": voice, "name": name, "preview": previews.get(engine, {}).get(native, "")})
+    return out
+
+
 def _state(project: ComicProject) -> dict:
     status, message = project.status, project.message
     if status == ComicStatus.WORKING and not _working(project):
         status, message = ComicStatus.FAILED, "Máy chủ dừng giữa chừng, hãy bấm thử lại."
     job = db.session.get(Job, project.job_id) if project.job_id else None
     return {
-        "id": project.id, "title": project.title, "hint": project.hint, "script": project.script,
+        "id": project.id, "title": project.title, "language": project.language, "hint": project.hint, "script": project.script,
         "status": status, "progress": project.progress, "message": message, "rows": project.rows or [],
         "pages": [{"n": p["n"], "skip": p["skip"], "scene": p["scene"]} for p in project.pages or []],
         "job": {"url": url_for("main.job_detail", job_id=job.id), "status": job.status} if job else None,
@@ -94,14 +124,16 @@ def _state(project: ComicProject) -> dict:
 @login_required
 def page():
     projects = ComicProject.query.filter_by(user_id=current_user.id).order_by(ComicProject.id.desc()).all()
-    return render_template("comic.html", project=None, projects=projects, max_files=MAX_FILES, max_chars=comic.MAX_ROW_CHARS)
+    return render_template("comic.html", project=None, projects=projects, languages=comic.LANGUAGES,
+                           max_files=MAX_FILES, max_chars=comic.MAX_ROW_CHARS)
 
 
 @bp.get("/review-truyen/<int:project_id>")
 @login_required
 def editor(project_id: int):
     project = _get(project_id)
-    return render_template("comic.html", project=_state(project), projects=[], voices=VOICES,
+    return render_template("comic.html", project=_state(project), projects=[], languages=comic.LANGUAGES, voices=_voices(),
+                           speeds=comic.CHARS_PER_SECOND,
                            max_files=MAX_FILES, max_chars=comic.MAX_ROW_CHARS)
 
 
@@ -182,11 +214,15 @@ def write(project_id: int):
         return _error("AI đang làm chương này rồi.", 409)
     if not DEEPSEEK_API_KEY:
         return _error("Máy chủ chưa bật AI (thiếu DEEPSEEK_API_KEY).", 503)
+    language = body.get("language") or project.language
+    if not isinstance(language, str) or language not in comic.LANGUAGES:
+        return _error("Ngôn ngữ này chưa hỗ trợ, hãy chọn lại.")
     script = str(body.get("script") or "").strip()
     if len(script) > script_max_chars_for(current_user):
         return _error("Lời kể dài quá giới hạn của tài khoản, hãy chia làm nhiều phần.")
-    if script and len(comic.split_story(script)) > MAX_ROWS // 2:
+    if script and len(comic.split_story(script, language)) > MAX_ROWS // 2:
         return _error("Lời kể có quá nhiều câu, hãy chia làm nhiều phần.")
+    project.language = language
     project.script, project.hint = script, str(body.get("hint") or "").strip()[:MAX_HINT]
     project.status, project.progress, project.message = ComicStatus.WORKING, 1, "Đang khởi động..."
     project.updated_at = utcnow()
@@ -231,10 +267,6 @@ def _clean_rows(raw, project: ComicProject) -> list[dict]:
     return rows
 
 
-#: Giọng đọc chọn được khi dựng (khoá của TTS_VOICES["vieneu"]), giọng đầu là mặc định.
-VOICES = {"female": "Nora", "havy": "Hạ Vy"}
-
-
 @bp.put("/api/comic/<int:project_id>/rows")
 @login_required
 def save_rows(project_id: int):
@@ -259,7 +291,7 @@ def render(project_id: int):
     job = db.session.get(Job, project.job_id) if project.job_id else None
     if job is not None and job.status in JobStatus.ACTIVE:
         return _error("Video của chương này đang được dựng.", 409)
-    sentences = comic.sentences_of(project.rows or [])
+    sentences = comic.sentences_of(project.rows or [], project.language)
     if not sentences:
         return _error("Chưa có lời kể nào để đọc.")
     if sum(len(s["text"]) for s in sentences) > script_max_chars_for(current_user):
@@ -268,9 +300,16 @@ def render(project_id: int):
     if not quota.allowed:
         return _error(quota.reason, 429)
 
-    voice = _body().get("voice") or "female"
-    if not isinstance(voice, str) or voice not in VOICES:
-        return _error("Giọng đọc này không có, hãy chọn lại.")
+    language, choices = project.language, [voice for voice, _ in VOICES[project.language]]
+    choice = _body().get("voice") or choices[0]
+    if choice not in choices:
+        return _error("Giọng này không đọc được ngôn ngữ của lời kể, hãy chọn lại.")
+    engine, voice = choice.split(":")
+    ref_audio = None
+    if voice == "mine":
+        if not current_user.has_voice_sample_in(language):
+            return _error("Bạn chưa có giọng mẫu cho ngôn ngữ này, hãy thêm ở trang Cài đặt.")
+        ref_audio = str(current_user.voice_sample_file(language))
 
     folder, used = _folder(project) / "pages", {image for s in sentences for image, _ in s["shots"]}
     pictures = {str(p["n"]): {"path": str(folder / f"{p['n']:04}.jpg"), "box": p["box"], "focus": p["focus"]}
@@ -278,7 +317,7 @@ def render(project_id: int):
     job = Job(
         user_id=current_user.id, kind=JobKind.SCRIPT, status=JobStatus.QUEUED, progress=1,
         message="Đã nhận lời kể, đang khởi tạo tác vụ...", source_filename=project.title,
-        tts_engine="vieneu", tts_voice=voice, source_language="vi", target_language="vi",
+        tts_engine=engine, tts_voice=voice, source_language=language, target_language=language,
         subtitle_mode="target", segment_count=len(sentences), translate_cost_usd=project.ai_cost_usd or None,
     )
     db.session.add(job)
@@ -295,7 +334,7 @@ def render(project_id: int):
     db.session.commit()
     job_id = job.id
     start_script_job(app, job_id, DubbingConfig(
-        tts_engine="vieneu", tts_voice=voice, target_language="vi", subtitle_mode="target",
+        tts_engine=engine, tts_voice=voice, tts_ref_audio=ref_audio, target_language=language, subtitle_mode="target",
         script_images="comic", comic={"shots": [s["shots"] for s in sentences], "pictures": pictures}))
     return jsonify({"job_id": job_id, "url": url_for("main.job_detail", job_id=job_id)}), 202
 
@@ -346,9 +385,10 @@ def run_comic_task(flask_app: Flask, project_id: int) -> None:
             if not project.pages:
                 _read(project, ask, progress)
             if project.script:
-                rows = comic.match_story(comic.split_story(project.script), project.pages, ask, progress)
+                rows = comic.match_story(comic.split_story(project.script, project.language), project.pages, ask, progress,
+                                         project.language)
             else:
-                rows = comic.write_story(project.pages, ask, project.title, project.hint, progress)
+                rows = comic.write_story(project.pages, ask, project.title, project.hint, progress, project.language)
             project.rows = rows[:MAX_ROWS]
             project.status, project.progress, project.message = ComicStatus.READY, 100, "Đã viết xong lời kể."
         except Exception as exc:

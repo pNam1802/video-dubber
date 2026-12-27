@@ -31,7 +31,14 @@ PAGE_WIDTH = 1200
 MAX_PAGES = 350
 WRITE_BATCH = 170       # ảnh mỗi lượt viết: thường cả chương trong một lượt cho liền mạch
 SENTENCES_PER_IMAGE = 0.65
-SENTENCE_END = ".!?…"
+SENTENCE_END = ".!?…。！？"
+#: Ngôn ngữ lời kể. Ghi chú từng ảnh luôn là tiếng Việt, nên đổi ngôn ngữ không phải xem lại ảnh.
+LANGUAGES = {"vi": "Tiếng Việt", "en": "Tiếng Anh", "ja": "Tiếng Nhật", "zh": "Tiếng Trung", "ko": "Tiếng Hàn"}
+PROMPT_LANGUAGES = {"en": "natural American English", "ja": "Japanese", "zh": "Simplified Chinese (Mandarin)", "ko": "Korean"}
+#: Một ký tự Nhật/Trung/Hàn chứa nhiều hơn một chữ cái: mọi ngưỡng độ dài câu nhân với hệ số này.
+DENSITY = {"ja": 0.45, "zh": 0.4, "ko": 0.55}
+CHARS_PER_SECOND = {"vi": 19, "en": 15, "ja": 7, "zh": 5, "ko": 7}   # chỉ để ước lượng độ dài video
+NO_SPACES = {"ja", "zh"}
 MAX_ROW_CHARS = 250     # như core/script_reader.MAX_SENTENCE_CHARS: câu dài hơn thì giọng đọc hay hụt
 
 Progress = Callable[[int, str], None]
@@ -267,14 +274,33 @@ GHI CHÚ ẢNH:
 
 Trả về JSON: {{"names": "nhân vật nào gọi bằng tên gì", "summary": "tóm tắt chuyện tới hết phần này, 2-3 câu", "scenes": [[{{"t": "câu 1", "i": [3]}}, {{"t": "câu 2", "i": [4, 5]}}, ...], [{{"t": "câu mở cảnh hai", "i": [12]}}, ...], ...]}}. Mỗi cảnh 5 đến 10 câu."""
 
+WRITE_PROMPT_OTHER = """You write the voice-over for a hugely popular comic recap channel. You tell the story like you are telling it to a close friend.
+Write the narration for {what} below, from the notes on each picture, in order. The notes are in Vietnamese; the narration must be entirely in {language}.
+{context}
+RULES:
+- About {count} sentences, never more than {most}, each {short} to {long} characters. Merge pictures of the same action, drop side details.
+- Tell the STORY: who does what, why, and what happens next. Link each sentence to the one before with a reason or a twist.
+- NEVER describe the drawing: no clothes, colours, hair, sweat drops, camera angles, lighting or close-ups unless the plot needs them.
+- Weave important dialogue into the sentence, without quotation marks. Skip minor dialogue.
+- Light everyday humour that fits the moment. Do not invent events. Keep numbers exact.
+- Use ONE name per character throughout, in the form natural for {language} readers. The notes may use Vietnamese or Sino-Vietnamese names and titles: convert them, never leave Vietnamese words in the narration.
+- Only words that can be read aloud: no brackets, symbols or sound effects; write numbers as words.
+- Give the picture numbers for each sentence: 1 picture for a short one, 2 above {two} characters, 3 above {three}. They must show the people and action being told, in order, never reused (except in the opening and the ending).
+{edges}
+
+PICTURE NOTES:
+{notes}
+
+Return JSON: {{"names": "which character is called what", "summary": "the story so far, 2-3 sentences", "scenes": [[{{"t": "sentence 1", "i": [3]}}, {{"t": "sentence 2", "i": [4, 5]}}, ...], [{{"t": "first sentence of scene two", "i": [12]}}, ...], ...]}}. 5 to 10 sentences per scene. Every "t" is in {language}."""
+
 
 def _clean(text: str) -> str:
-    text = re.sub(r"[\"“”«»*_#\[\]()|~]", "", str(text or ""))
+    text = re.sub(r"[\"“”«»「」『』（）*_#\[\]()|~]", "", str(text or ""))
     return " ".join(text.split())
 
 
 def write_story(notes: List[dict], ask: Ask, title: str = "", hint: str = "",
-                progress: Progress = lambda p, m: None) -> List[dict]:
+                progress: Progress = lambda p, m: None, language: str = "vi") -> List[dict]:
     """Lời kể cả chương, mỗi dòng một ảnh. ``hint`` là ghi chú của người dùng (tên nhân vật, chương trước)."""
     from core.script_reader import _split_long
 
@@ -301,9 +327,21 @@ def write_story(notes: List[dict], ask: Ask, title: str = "", hint: str = "",
                          "Hai câu này dùng hai ảnh khác nhau, ấn tượng nhất chương, có nhân vật.")
         edges.append("- Cảnh cuối cùng chỉ gồm một câu hỏi gợi mở cho chương sau và một câu hẹn gặp lại."
                      if part == parts - 1 else "- Đây chưa phải đoạn cuối: đừng kết luận, đừng chào.")
-        prompt = WRITE_PROMPT.format(
-            what="cả chương" if parts == 1 else f"phần {part + 1}/{parts} của chương", context=context, sample=STYLE_SAMPLE,
-            count=max(4, round(len(group) * SENTENCES_PER_IMAGE)), most=max(6, round(len(group) * 0.75)), edges="\n".join(edges), notes=_note_lines(group))
+        size_rule = {"count": max(4, round(len(group) * SENTENCES_PER_IMAGE)), "most": max(6, round(len(group) * 0.75))}
+        if language == "vi":
+            prompt = WRITE_PROMPT.format(
+                what="cả chương" if parts == 1 else f"phần {part + 1}/{parts} của chương", context=context,
+                sample=STYLE_SAMPLE, edges="\n".join(edges), notes=_note_lines(group), **size_rule)
+        else:
+            edges = ["- The first scene is exactly 2 sentences teasing the best moment of the chapter, with two different, "
+                     "striking pictures that show characters. Then tell the story from the start."] if part == 0 else []
+            edges.append("- The last scene is exactly one question teasing the next chapter and one short goodbye."
+                         if part == parts - 1 else "- This is not the end yet: no conclusion, no goodbye.")
+            scale = DENSITY.get(language, 1)
+            prompt = WRITE_PROMPT_OTHER.format(
+                what="the whole chapter" if parts == 1 else f"part {part + 1} of {parts} of the chapter", context=context,
+                language=PROMPT_LANGUAGES[language], short=round(50 * scale), long=round(150 * scale),
+                two=round(80 * scale), three=round(130 * scale), edges="\n".join(edges), notes=_note_lines(group), **size_rule)
         data = _ask_json(ask, [{"type": "text", "text": prompt}], False,
                          lambda d: isinstance(d.get("scenes"), list) and bool(d["scenes"]))
         before = len(story)
@@ -315,7 +353,7 @@ def write_story(notes: List[dict], ask: Ask, title: str = "", hint: str = "",
                 if not sentence:
                     continue
                 if sentence[-1] not in SENTENCE_END:
-                    sentence = sentence.rstrip(",;:") + "."
+                    sentence = sentence.rstrip(",;:、，；：") + ("。" if language in NO_SPACES else ".")
                 pictures = _numbers(item.get("i"), allowed)
                 for piece in _split_long(sentence):
                     story.append((piece, opening))
@@ -324,11 +362,11 @@ def write_story(notes: List[dict], ask: Ask, title: str = "", hint: str = "",
         if len(story) == before:
             raise RuntimeError("AI không viết được lời kể")
         names, summary = str(data.get("names") or names)[:1500], str(data.get("summary") or summary)[:1500]
-    _borrow_images(story, chosen, pages)
-    return to_rows(story, chosen, pages)
+    _borrow_images(story, chosen, pages, DENSITY.get(language, 1))
+    return to_rows(story, chosen, pages, language)
 
 
-def _borrow_images(story: List[Tuple[str, bool]], chosen: Dict[int, List[int]], pages: List[dict]) -> None:
+def _borrow_images(story: List[Tuple[str, bool]], chosen: Dict[int, List[int]], pages: List[dict], scale: float = 1) -> None:
     """Câu dài mà AI chỉ gắn một ảnh: thêm ảnh ngay sau đó nếu chưa câu nào dùng, để hình không đứng lâu."""
     numbers = [n["n"] for n in pages]
     after = dict(zip(numbers, numbers[1:]))
@@ -336,7 +374,7 @@ def _borrow_images(story: List[Tuple[str, bool]], chosen: Dict[int, List[int]], 
     for k in range(3, len(story) + 1):   # hai câu mở đầu mượn ảnh ở chỗ khác trong chương
         pictures = chosen.get(k) or []
         extra = after.get(pictures[0]) if len(pictures) == 1 else None
-        if extra and extra not in used and len(story[k - 1][0]) > 80:
+        if extra and extra not in used and len(story[k - 1][0]) > 80 * scale:
             chosen[k] = [pictures[0], extra]
             used.add(extra)
 
@@ -345,29 +383,29 @@ def _numbers(raw, allowed: set) -> List[int]:
     return [int(n) for n in (raw if isinstance(raw, list) else [raw]) if str(n).isdigit() and int(n) in allowed]
 
 
-def _pieces(sentence: str, count: int) -> List[str]:
+def _pieces(sentence: str, count: int, scale: float = 1) -> List[str]:
     """Cắt câu thành tối đa ``count`` đoạn gần đều nhau ở dấu phẩy; không có chỗ cắt thì ít đoạn hơn."""
-    cuts, taken = [m.end() for m in re.finditer(r"[,;:]\s", sentence)], [0]
+    cuts, taken = [m.end() for m in re.finditer(r"[,;:]\s|[、，；：]", sentence)], [0]
     for k in range(1, count):
-        room = [c for c in cuts if c - taken[-1] >= 22 and len(sentence) - c >= 22]
+        room = [c for c in cuts if min(c - taken[-1], len(sentence) - c) >= 22 * scale]
         if not room:
             break
         taken.append(min(room, key=lambda c: abs(c - len(sentence) * k / count)))
     return [sentence[a:b].strip() for a, b in zip(taken, [*taken[1:], len(sentence)])]
 
 
-def to_rows(story: List[Tuple[str, bool]], chosen: Dict[int, List[int]], pages: List[dict]) -> List[dict]:
+def to_rows(story: List[Tuple[str, bool]], chosen: Dict[int, List[int]], pages: List[dict], language: str = "vi") -> List[dict]:
     """Câu + ảnh đã chọn (đánh số câu từ 1) -> các dòng một ảnh. Câu thiếu ảnh thì giữ ảnh của câu trước."""
     rows: List[dict] = []
     for k, (sentence, scene) in enumerate(story):
         pictures = chosen.get(k + 1) or [rows[-1]["image"] if rows else pages[0]["n"]]
         rows += [{"text": part, "image": pictures[min(j, len(pictures) - 1)], "scene": scene and j == 0}
-                 for j, part in enumerate(_pieces(sentence, len(pictures)))]
+                 for j, part in enumerate(_pieces(sentence, len(pictures), DENSITY.get(language, 1)))]
     return rows
 
 
 MATCH_PROMPT = """Dưới đây là lời kể có sẵn của một video review truyện tranh, đánh số từng câu, và ghi chú từng ảnh của chương.
-Hãy chọn ảnh cho từng câu: 1 ảnh cho câu ngắn, 2 ảnh cho câu trên 80 ký tự, 3 ảnh cho câu trên 130 ký tự.
+Hãy chọn ảnh cho từng câu: 1 ảnh cho câu ngắn, 2 ảnh cho câu trên {two} ký tự, 3 ảnh cho câu trên {three} ký tự.
 Ảnh phải khớp đúng người và việc câu đó đang kể, đi theo thứ tự của chương, không dùng lại ảnh đã dùng (trừ câu mở đầu và câu kết). Dùng càng nhiều ảnh của chương càng tốt.
 
 LỜI KỂ (câu {first} đến {last}):
@@ -379,10 +417,12 @@ GHI CHÚ ẢNH:
 Trả về JSON: {{"lines": [{{"s": {first}, "images": [3, 4]}}, ...]}} đủ mọi câu."""
 
 
-def split_story(text: str) -> List[Tuple[str, bool]]:
+def split_story(text: str, language: str = "vi") -> List[Tuple[str, bool]]:
     """Lời kể người dùng dán vào -> [(câu, mở đầu đoạn mới)]."""
     from core.script_reader import split_script
 
+    if language in NO_SPACES:   # chữ Nhật, Trung viết liền: thêm khoảng trắng để tách được câu
+        text = re.sub(r"([。！？…]+[」』）”]*)(?=\S)", r"\1 ", text)
     out, previous = [], None
     for paragraph, sentence in split_script(text):
         sentence = _clean(sentence.replace("|", " "))
@@ -392,12 +432,13 @@ def split_story(text: str) -> List[Tuple[str, bool]]:
     return out
 
 
-def match_story(sentences: List[Tuple[str, bool]], notes: List[dict], ask: Ask, progress: Progress = lambda p, m: None) -> List[dict]:
+def match_story(sentences: List[Tuple[str, bool]], notes: List[dict], ask: Ask, progress: Progress = lambda p, m: None,
+                language: str = "vi") -> List[dict]:
     """Chọn ảnh cho từng câu, giữ nguyên lời. Câu nào AI bỏ sót thì lấy ảnh theo tỉ lệ vị trí."""
     pages = usable(notes)
     allowed = {n["n"] for n in pages}
     chosen: Dict[int, List[int]] = {}
-    step = 60
+    step, scale = 60, DENSITY.get(language, 1)
     for first in range(0, len(sentences), step):
         progress(85 + 12 * first // len(sentences), "AI đang ghép ảnh vào lời kể...")
         group = sentences[first:first + step]
@@ -405,6 +446,7 @@ def match_story(sentences: List[Tuple[str, bool]], notes: List[dict], ask: Ask, 
         low = max(0, int(len(pages) * (first / len(sentences) - 0.2)))
         high = int(len(pages) * ((first + len(group)) / len(sentences) + 0.2)) + 1
         prompt = MATCH_PROMPT.format(first=first + 1, last=first + len(group), notes=_note_lines(pages[low:high]),
+                                     two=round(80 * scale), three=round(130 * scale),
                                      story="\n".join(f"{first + k + 1}. {s}" for k, (s, _) in enumerate(group)))
         data = _ask_json(ask, [{"type": "text", "text": prompt}], False, lambda d: isinstance(d.get("lines"), list))
         for line in data.get("lines", []):
@@ -413,14 +455,14 @@ def match_story(sentences: List[Tuple[str, bool]], notes: List[dict], ask: Ask, 
     for k in range(len(sentences)):
         if not chosen.get(k + 1):
             chosen[k + 1] = [pages[k * len(pages) // len(sentences)]["n"]]
-    return to_rows(sentences, chosen, pages)
+    return to_rows(sentences, chosen, pages, language)
 
 
 # ── Chuẩn bị dựng ────────────────────────────────────────────
-def sentences_of(rows: List[dict]) -> List[dict]:
+def sentences_of(rows: List[dict], language: str = "vi") -> List[dict]:
     """Gộp dòng thành câu đọc: [{text, scene (số thứ tự cảnh), shots: [[ảnh, phần câu đã qua (0-1)], ...]}]."""
     out: List[dict] = []
-    scene, open_sentence = 0, False
+    scene, open_sentence, glue = 0, False, "" if language in NO_SPACES else " "
     for row in rows:
         text = " ".join(str(row["text"]).split())
         if not text:
@@ -428,8 +470,8 @@ def sentences_of(rows: List[dict]) -> List[dict]:
         if row.get("scene") and out:
             scene, open_sentence = scene + 1, False
         if open_sentence and len(out[-1]["text"]) + len(text) < MAX_ROW_CHARS:
-            out[-1]["marks"].append((row["image"], len(out[-1]["text"]) + 1))
-            out[-1]["text"] += " " + text
+            out[-1]["marks"].append((row["image"], len(out[-1]["text"]) + len(glue)))
+            out[-1]["text"] += glue + text
         else:
             out.append({"text": text, "scene": scene, "marks": [(row["image"], 0)]})
         open_sentence = text[-1] not in SENTENCE_END
@@ -446,64 +488,81 @@ SUB_H, SUB_WIDTH, SUB_CHARS = 170, 1250, 72
 FONT_FILE = Path(__file__).parent / "fonts" / "BeVietnamPro-Bold.ttf"
 
 
-@lru_cache(maxsize=1)
-def _font():
+# Be Vietnam Pro không có chữ Nhật, Trung, Hàn: dùng Noto CJK (cài trong image Modal), trên Windows thì font của máy.
+_NOTO = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+CJK_FONTS = {"ja": [(_NOTO, 0), ("C:/Windows/Fonts/YuGothB.ttc", 0)], "ko": [(_NOTO, 1), ("C:/Windows/Fonts/malgunbd.ttf", 0)],
+             "zh": [(_NOTO, 2), ("C:/Windows/Fonts/msyhbd.ttc", 0)]}
+
+
+@lru_cache(maxsize=len(LANGUAGES))
+def _font(language: str = "vi"):
     from PIL import ImageFont
 
-    return ImageFont.truetype(str(FONT_FILE), 46)
+    for path, index in CJK_FONTS.get(language, [(str(FONT_FILE), 0)]):
+        if Path(path).is_file():
+            return ImageFont.truetype(path, 46, index=index)
+    raise RuntimeError(f"Máy chủ thiếu font phụ đề {LANGUAGES[language]}")
 
 
-def subtitle_chunks(text: str) -> List[str]:
+def _words(text: str, language: str) -> Tuple[List[str], str]:
+    """(các phần không được cắt đôi khi xuống dòng, chuỗi nối chúng lại)."""
+    if language in NO_SPACES:   # dấu câu đi liền chữ trước nó, không đứng đầu dòng
+        return re.findall(r"(?:[A-Za-z0-9]+|\S)[、。！？，；：…]*", text), ""
+    return text.split(), " "
+
+
+def subtitle_chunks(text: str, language: str = "vi") -> List[str]:
     out: List[str] = []
-    for piece in re.findall(r"[^,.?!…;:]+[,.?!…;:]*", text):
+    most, glue = SUB_CHARS if language not in DENSITY else 40, _words("", language)[1]
+    for piece in re.findall(r"[^,.?!…;:、。！？，；：]+[,.?!…;:、。！？，；：]*", text):
         piece = piece.strip()
         if not piece:
             continue
-        if out and len(out[-1]) + len(piece) < SUB_CHARS:
-            out[-1] += " " + piece
+        if out and len(out[-1]) + len(piece) < most:
+            out[-1] += glue + piece
         else:
             out.append(piece)
     # Vế quá dài không có dấu phẩy: cắt theo từ để vừa hai dòng.
     fitted: List[str] = []
     for chunk in out:
-        words, line = chunk.split(), ""
+        words, line = _words(chunk, language)[0], ""
         for word in words:
-            if line and _font().getlength(f"{line} {word}") > SUB_WIDTH * 1.8:
+            if line and _font(language).getlength(line + glue + word) > SUB_WIDTH * 1.8:
                 fitted.append(line)
                 line = word
             else:
-                line = f"{line} {word}".strip()
+                line = line + glue + word if line else word
         fitted.append(line)
     return fitted
 
 
-def subtitle_lines(text: str) -> List[str]:
-    if _font().getlength(text) <= SUB_WIDTH:
+def subtitle_lines(text: str, language: str = "vi") -> List[str]:
+    if _font(language).getlength(text) <= SUB_WIDTH:
         return [text]
-    words = text.split()
+    words, glue = _words(text, language)
     if len(words) < 2:
         return [text]
 
     def score(k: int) -> float:
-        left, right = _font().getlength(" ".join(words[:k])), _font().getlength(" ".join(words[k:]))
-        return max(left, right) - (60 if words[k - 1][-1] == "," else 0)
+        left, right = _font(language).getlength(glue.join(words[:k])), _font(language).getlength(glue.join(words[k:]))
+        return max(left, right) - (60 if words[k - 1][-1] in ",、，" else 0)
 
     k = min(range(1, len(words)), key=score)
-    return [" ".join(words[:k]), " ".join(words[k:])]
+    return [glue.join(words[:k]), glue.join(words[k:])]
 
 
-def _subtitle_image(text: str):
+def _subtitle_image(text: str, language: str = "vi"):
     from PIL import Image, ImageDraw
 
     image = Image.new("RGBA", (W, SUB_H))
-    draw, lines = ImageDraw.Draw(image), subtitle_lines(text)
+    draw, lines = ImageDraw.Draw(image), subtitle_lines(text, language)
     for i, line in enumerate(lines):
-        draw.text((W / 2, SUB_H - 35 - 62 * (len(lines) - 1 - i)), line, font=_font(), fill="white",
+        draw.text((W / 2, SUB_H - 35 - 62 * (len(lines) - 1 - i)), line, font=_font(language), fill="white",
                   stroke_width=5, stroke_fill="black", anchor="mm")
     return image
 
 
-def timeline(sentences: List[dict], timings: List[Tuple[float, float]], total: float):
+def timeline(sentences: List[dict], timings: List[Tuple[float, float]], total: float, language: str = "vi"):
     """([(ảnh, khung hình đầu, khung hình cuối)], [(đầu, cuối, chữ)]). Ảnh nào cũng hiện ít nhất MIN_SHOT giây."""
     shots: List[list] = []
     subtitles = []
@@ -511,7 +570,7 @@ def timeline(sentences: List[dict], timings: List[Tuple[float, float]], total: f
         for image, at in sentence["shots"]:
             if not shots or shots[-1][0] != image:
                 shots.append([image, start + (end - start) * at])
-        chunks = subtitle_chunks(sentence["text"])
+        chunks = subtitle_chunks(sentence["text"], language)
         length, done = sum(map(len, chunks)) or 1, 0
         for chunk in chunks:
             subtitles.append((start + (end - start) * done / length,
@@ -581,7 +640,7 @@ def _clip(task: dict) -> str:
             for k, (start, end, text) in enumerate(task["subtitles"]):
                 if start <= now < end:
                     if k not in drawn:
-                        drawn[k] = _subtitle_image(text)
+                        drawn[k] = _subtitle_image(text, task["language"])
                     image.paste(drawn[k], (0, H - SUB_H - 30), drawn[k])
             process.stdin.write(image.tobytes())
     finally:
@@ -593,7 +652,8 @@ def _clip(task: dict) -> str:
 
 
 def render(sentences: List[dict], timings: List[Tuple[float, float]], pictures: Dict[int, dict], audio: Path,
-           output: Path, work_dir: Path, progress: Progress = lambda p, m: None, workers: Optional[int] = None) -> None:
+           output: Path, work_dir: Path, progress: Progress = lambda p, m: None, workers: Optional[int] = None,
+           language: str = "vi") -> None:
     """``pictures``: số ảnh -> {path, box, focus}."""
     import os
 
@@ -601,11 +661,11 @@ def render(sentences: List[dict], timings: List[Tuple[float, float]], pictures: 
 
     work_dir.mkdir(parents=True, exist_ok=True)
     total = timings[-1][1] + 0.6
-    shots, subtitles = timeline(sentences, timings, total)
+    shots, subtitles = timeline(sentences, timings, total, language)
     tasks = []
     for k, (image, first, last) in enumerate(shots):
         tasks.append({"picture": pictures[image], "before": pictures[shots[k - 1][0]] if k else None,
-                      "first": first, "last": last, "output": str(work_dir / f"{k:04}.mkv"),
+                      "first": first, "last": last, "language": language, "output": str(work_dir / f"{k:04}.mkv"),
                       "subtitles": [s for s in subtitles if s[1] > first / FPS and s[0] < last / FPS]})
     # "spawn": tiến trình web/worker đang giữ kết nối database, không được fork.
     with ProcessPoolExecutor(workers or min(8, max(2, (os.cpu_count() or 2) // 2)), mp_context=get_context("spawn")) as pool:

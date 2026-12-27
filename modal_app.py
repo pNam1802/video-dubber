@@ -68,6 +68,8 @@ image = (
     .apt_install("curl", "unzip")
     .run_commands("curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh")
     .pip_install("yt-dlp[default]==2026.12.12")
+    # Phu de Nhat/Trung/Han cua "Review truyen" (core/comic.CJK_FONTS).
+    .apt_install("fonts-noto-cjk")
     # add_local_* phai la lop CUOI CUNG — Modal cam moi build step sau no.
     # Mount vao /root vi do la thu muc lam viec mac dinh cua container;
     # de o cho khac thi `from wsgi import app` se khong tim thay module.

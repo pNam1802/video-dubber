@@ -34,6 +34,17 @@
       </p>
     </div>
     <div>
+      <label class="field-label" for="language">Ngôn ngữ lời kể</label>
+      <select id="language" class="input">
+        {% for key, name in languages.items() %}
+          <option value="{{ key }}"{% if key == (project.language if project else 'vi') %} selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+      </select>
+      <p class="font-label-sm text-label-sm tracking-normal text-on-surface-variant mt-1.5">
+        Truyện gốc tiếng nào cũng được. Lời kể, giọng đọc và phụ đề theo ngôn ngữ bạn chọn.
+      </p>
+    </div>
+    <div>
       <label class="field-label" for="hint">Ghi chú cho AI (không bắt buộc)</label>
       <textarea id="hint" class="input" rows="3" maxlength="3000"
         placeholder="Tên nhân vật muốn dùng, chuyện chương trước, cách xưng hô...">{{ project.hint if project else '' }}</textarea>
@@ -91,11 +102,7 @@
         <button id="deleteButton" type="button" class="btn-ghost">Xoá chương</button>
         <button id="rewriteButton" type="button" class="btn-secondary">Viết lại</button>
         <a id="videoLink" class="btn-secondary hidden">Xem video</a>
-        <select id="voice" class="input !w-auto !pr-10" aria-label="Giọng đọc">
-          {% for key, name in voices.items() %}
-          <option value="{{ key }}" data-preview="{{ asset('voices/vieneu/' ~ key ~ '.mp3') }}">Giọng {{ name }}</option>
-          {% endfor %}
-        </select>
+        <select id="voice" class="input !w-auto !pr-10" aria-label="Giọng đọc"></select>
         <button id="voicePreview" type="button" class="btn-icon" title="Nghe thử giọng" aria-label="Nghe thử giọng">
           <span class="material-symbols-outlined text-[20px]">play_circle</span>
         </button>
@@ -124,6 +131,14 @@
     <form method="dialog" class="p-lg flex flex-col gap-md">
       <h3 id="rewriteTitle" class="font-headline-md text-headline-md">Viết lại lời kể</h3>
       <p class="font-body-md text-body-md text-on-surface-variant">Lời kể đang có sẽ bị thay hết, kể cả chỗ bạn đã sửa.</p>
+      <div>
+        <label class="field-label" for="newLanguage">Ngôn ngữ lời kể</label>
+        <select id="newLanguage" class="input">
+          {% for key, name in languages.items() %}
+          <option value="{{ key }}"{% if key == (project.language if project else 'vi') %} selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
       <div>
         <label class="field-label" for="newHint">Ghi chú cho AI</label>
         <textarea id="newHint" class="input" rows="3" maxlength="3000"
@@ -201,7 +216,7 @@
         await call("POST", "/" + id + "/images", form);
       }
       $("uploadText").textContent = "Đang khởi động AI...";
-      await call("POST", "/" + id + "/write", { hint: $("hint").value, script: $("script").value });
+      await call("POST", "/" + id + "/write", { hint: $("hint").value, script: $("script").value, language: $("language").value });
       uploading = false;
       location.href = "/review-truyen/" + id;
     } catch (error) {
@@ -217,6 +232,35 @@
   const rowsBox = $("rows");
   let rows = project.rows, thumbs = {};
 
+  // ── Giọng đọc: theo ngôn ngữ lời kể, nhớ giọng chọn lần trước của từng ngôn ngữ ──
+  const VOICES = {{ (voices or {})|tojson }}, SPEEDS = {{ (speeds or {})|tojson }};
+  const voice = $("voice"), sample = new Audio();
+  const voiceKey = () => "comicVoice." + project.language;
+
+  function fillVoices() {
+    if (voice.dataset.language === project.language) return;
+    voice.dataset.language = project.language;
+    voice.replaceChildren(...VOICES[project.language].map((item) => new Option(item.name, item.id)));
+    let last = null;
+    try { last = localStorage.getItem(voiceKey()); } catch (e) { /* bị chặn lưu */ }
+    if (VOICES[project.language].some((item) => item.id === last)) voice.value = last;
+    voiceChanged();
+  }
+
+  const chosenVoice = () => VOICES[project.language].find((item) => item.id === voice.value);
+  function voiceChanged() {
+    sample.pause();
+    $("voicePreview").disabled = !chosenVoice().preview;
+  }
+  voice.addEventListener("change", function () {
+    voiceChanged();
+    try { localStorage.setItem(voiceKey(), voice.value); } catch (e) { /* bị chặn lưu */ }
+  });
+  $("voicePreview").addEventListener("click", function () {
+    sample.src = chosenVoice().preview;
+    sample.play().catch(() => Nora.toast("Không phát được giọng nghe thử.", "error"));
+  });
+
   function show() {
     const working = project.status === "working", failed = project.status === "failed";
     $("workBox").classList.toggle("hidden", !working && !failed);
@@ -226,6 +270,7 @@
     $("workNote").classList.toggle("hidden", failed);
     $("retryButton").classList.toggle("hidden", !failed);
     $("editor").classList.toggle("hidden", working || !rows.length);
+    fillVoices();
     if (project.job) {
       $("videoLink").href = project.job.url;
       $("videoLink").classList.remove("hidden");
@@ -248,20 +293,20 @@
     draw();
   }
 
-  async function start(hint, script) {
+  async function start(hint, script, language) {
     try {
-      project = await call("POST", "/" + project.id + "/write", { hint, script });
+      project = await call("POST", "/" + project.id + "/write", { hint, script, language });
       show();
       poll();
     } catch (error) { Nora.toast(error.message, "error"); }
   }
-  $("retryButton").addEventListener("click", () => start(project.hint, project.script));
+  $("retryButton").addEventListener("click", () => start(project.hint, project.script, project.language));
 
   // ── Sửa lời kể ─────────────────────────────────────────
   let timer = null, saving = Promise.resolve();
 
   function stats() {
-    const chars = rows.reduce((sum, row) => sum + row.text.length, 0), seconds = Math.round(chars / 19);
+    const chars = rows.reduce((sum, row) => sum + row.text.length, 0), seconds = Math.round(chars / SPEEDS[project.language]);
     $("stats").textContent = rows.length + " dòng, video dài chừng " +
       (seconds < 60 ? seconds + " giây" : Math.round(seconds / 60) + " phút") + ".";
   }
@@ -401,6 +446,7 @@
 
   // ── Nút trên cùng ──────────────────────────────────────
   $("rewriteButton").addEventListener("click", function () {
+    $("newLanguage").value = project.language;
     $("newHint").value = project.hint;
     $("newScript").value = project.script;
     $("rewriteDialog").returnValue = "";
@@ -411,7 +457,7 @@
     clearTimeout(timer);
     await saving.catch(() => {});
     dirty = false;
-    start($("newHint").value, $("newScript").value);
+    start($("newHint").value, $("newScript").value, $("newLanguage").value);
   });
 
   $("deleteButton").addEventListener("click", async function () {
@@ -424,19 +470,6 @@
       dirty = false;
       location.href = "/review-truyen";
     } catch (error) { Nora.toast(error.message, "error"); }
-  });
-
-  // Nhớ giọng chọn lần trước trên trình duyệt này.
-  const voice = $("voice"), sample = new Audio();
-  try { voice.value = localStorage.getItem("comicVoice") || voice.value; } catch (e) { /* bị chặn lưu */ }
-  if (!voice.value) voice.selectedIndex = 0;
-  voice.addEventListener("change", function () {
-    sample.pause();
-    try { localStorage.setItem("comicVoice", voice.value); } catch (e) { /* bị chặn lưu */ }
-  });
-  $("voicePreview").addEventListener("click", function () {
-    sample.src = voice.selectedOptions[0].dataset.preview;
-    sample.play().catch(() => Nora.toast("Không phát được giọng nghe thử.", "error"));
   });
 
   $("renderButton").addEventListener("click", async function () {

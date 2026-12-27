@@ -21,7 +21,7 @@ SENTENCE_PAUSE_SEC = 0.35
 PARAGRAPH_PAUSE_SEC = 0.9
 
 # Khoảng trắng sau dấu kết câu, kể cả khi có ngoặc/nháy đóng ngay sau dấu.
-_SENTENCE_END = re.compile(r"(?:(?<=[.!?…。])|(?<=[.!?…。][\"'”’)\]]))\s+")
+_SENTENCE_END = re.compile(r"(?:(?<=[.!?…。！？])|(?<=[.!?…。！？][\"'”’)\]]))\s+")
 _CLAUSE_END = re.compile(r"(?<=[,;:])\s+")
 
 

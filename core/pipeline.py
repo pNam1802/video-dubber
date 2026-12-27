@@ -515,7 +515,7 @@ class DubbingPipeline:
             render([{"text": seg.translated or seg.text, "shots": self.config.comic["shots"][order[id(seg)]]}
                     for seg, _ in synthesized],
                    timings, {int(n): picture for n, picture in self.config.comic["pictures"].items()},
-                   audio, video, work_dir / "comic", progress)
+                   audio, video, work_dir / "comic", progress, language=self.config.target_language)
         except Exception:
             video.unlink(missing_ok=True)
             raise
