@@ -299,7 +299,7 @@ def _clean(text: str) -> str:
     return " ".join(text.split())
 
 
-def write_story(notes: List[dict], ask: Ask, title: str = "", hint: str = "",
+def write_story(notes: List[dict], ask: Ask, hint: str = "",
                 progress: Progress = lambda p, m: None, language: str = "vi") -> List[dict]:
     """Lời kể cả chương, mỗi dòng một ảnh. ``hint`` là ghi chú của người dùng (tên nhân vật, chương trước)."""
     from core.script_reader import _split_long
@@ -315,7 +315,7 @@ def write_story(notes: List[dict], ask: Ask, title: str = "", hint: str = "",
         group = pages[part * size:(part + 1) * size]
         progress(66 + 18 * part // parts, "AI đang viết lời kể..." if parts == 1
                  else f"AI đang viết lời kể, phần {part + 1}/{parts}...")
-        context = f"Tên truyện: {title}\n" if title else ""
+        context = ""
         if hint:
             context += f"Ghi chú của người làm video (ưu tiên làm theo, nhất là tên nhân vật): {hint}\n"
         if story:

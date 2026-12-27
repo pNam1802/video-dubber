@@ -114,7 +114,7 @@ def ready(monkeypatch, tmp_path):
 
 
 def _new(client, count=3, **write):
-    project_id = client.post("/api/comic", json={"title": "Chương 1"}).get_json()["id"]
+    project_id = client.post("/api/comic", json={}).get_json()["id"]
     res = client.post(f"/api/comic/{project_id}/images", data={
         "first": "1", "files": [_file(f"{k}.jpg") for k in range(count)], "index": [str(k) for k in range(count)]})
     assert res.status_code == 200, res.get_json()
@@ -130,7 +130,8 @@ def test_ai_writes_story(ready, as_user):
     assert [p["skip"] for p in data["pages"]] == [True, False, False]
     assert set(as_user.get(f"/api/comic/{project_id}/thumbs").get_json()) == {"1", "2", "3"}
     assert not (web.COMIC_DIR / str(project_id) / "up").exists()
-    assert b"Ch\xc6\xb0\xc6\xa1ng 1" in as_user.get("/review-truyen").data
+    assert re.fullmatch(r"Review truyện \d\d-\d\d-\d{4} \d\dh\d\d", data["title"])
+    assert data["title"] in as_user.get("/review-truyen").get_data(as_text=True)
     assert as_user.get(f"/review-truyen/{project_id}").status_code == 200
 
 
@@ -153,12 +154,11 @@ def test_failure_can_be_retried(ready, as_user, monkeypatch):
 
 
 def test_bad_uploads_and_rows(ready, as_user):
-    project_id = as_user.post("/api/comic", json={"title": "x"}).get_json()["id"]
+    project_id = as_user.post("/api/comic", json={}).get_json()["id"]
     url = f"/api/comic/{project_id}"
     assert as_user.post(url + "/images", data={"files": [(io.BytesIO(b"<svg>"), "a.jpg")], "index": ["0"]}).status_code == 400
     assert as_user.post(url + "/images", data={"files": [_file()], "index": ["../1"]}).status_code == 400
     assert as_user.put(url + "/rows", json={"rows": []}).status_code == 409
-    assert as_user.post("/api/comic", json={"title": " "}).status_code == 400
     project_id, _ = _new(as_user)
     url = f"/api/comic/{project_id}"
     for row in ({"text": "a", "image": 99}, {"text": "a" * 251, "image": 2}, {"text": "a", "image": True}, "a"):

@@ -142,9 +142,6 @@ def editor(project_id: int):
 @login_required
 @limiter.limit(RATELIMIT_UPLOAD)
 def create():
-    title = " ".join(str(_body().get("title") or "").split())[:200]
-    if not title:
-        return _error("Hãy đặt tên cho chương truyện.")
     if not DEEPSEEK_API_KEY:
         return _error("Máy chủ chưa bật AI (thiếu DEEPSEEK_API_KEY).", 503)
     mine = ComicProject.query.filter_by(user_id=current_user.id)
@@ -157,6 +154,8 @@ def create():
     today = mine.filter(ComicProject.created_at >= utcnow() - timedelta(days=1)).count()
     if not current_user.is_unlimited and today >= get_usage(current_user).jobs_limit:
         return _error("Bạn đã dùng hết lượt làm chương mới trong 24 giờ.", 429)
+    # Tự đặt tên theo giờ Việt Nam; tên này cũng là tên file video khi tải về nên không dùng / và :
+    title = f"Review truyện {utcnow().astimezone(timezone(timedelta(hours=7))):%d-%m-%Y %Hh%M}"
     project = ComicProject(user_id=current_user.id, title=title, pages=[], rows=[])
     db.session.add(project)
     db.session.commit()
@@ -388,7 +387,7 @@ def run_comic_task(flask_app: Flask, project_id: int) -> None:
                 rows = comic.match_story(comic.split_story(project.script, project.language), project.pages, ask, progress,
                                          project.language)
             else:
-                rows = comic.write_story(project.pages, ask, project.title, project.hint, progress, project.language)
+                rows = comic.write_story(project.pages, ask, project.hint, progress, project.language)
             project.rows = rows[:MAX_ROWS]
             project.status, project.progress, project.message = ComicStatus.READY, 100, "Đã viết xong lời kể."
         except Exception as exc:
