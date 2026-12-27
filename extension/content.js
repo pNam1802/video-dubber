@@ -19,9 +19,10 @@
   panel.innerHTML =
     '<button type="button">Nghe tiếng Việt</button><div class="nora-status" role="status" hidden></div>' +
     '<button type="button" class="nora-login" hidden>Đăng nhập Nora</button>' +
+    '<button type="button" class="nora-permission" hidden>Mở trang cấp quyền</button>' +
     '<label hidden>Tiếng gốc <input type="range" min="0" max="60" value="12"></label>' +
     '<label hidden>Hiện phụ đề Việt <input type="checkbox" checked></label>';
-  const login = panel.querySelector(".nora-login");
+  const login = panel.querySelector(".nora-login"), permission = panel.querySelector(".nora-permission");
   const button = panel.querySelector("button"), status = panel.querySelector(".nora-status");
   const duck = panel.querySelector("input[type=range]"), showText = panel.querySelector("input[type=checkbox]");
   const caption = document.createElement("div");
@@ -84,6 +85,7 @@
       await wait(2000);
     }
     if (answer.login) login.hidden = false;
+    if (answer.blocked) permission.hidden = false;
     if (answer.error) throw new Error(answer.error);
     return answer;
   }
@@ -100,7 +102,7 @@
     const mine = ++run, id = videoId(), video = document.querySelector("#movie_player video");
     const player = document.querySelector("#movie_player");
     button.disabled = true;
-    login.hidden = true;
+    login.hidden = permission.hidden = true;
     dropClips();
     say("Đang đọc bản chép lời...");
     try {
@@ -203,6 +205,7 @@
   }
 
   login.addEventListener("click", function () { call({ login: true }); });
+  permission.addEventListener("click", function () { call({ permission: true }); });
   button.addEventListener("click", function () {
     if (clips.length) turn(!on); else prepare();
   });
@@ -215,7 +218,7 @@
     cues = null;
     holding = false;
     turn(false);
-    login.hidden = true;
+    login.hidden = permission.hidden = true;
     dropClips();
     button.disabled = false;
     panel.style.display = current ? "" : "none";
