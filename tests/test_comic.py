@@ -180,7 +180,9 @@ def test_render_and_delete(ready, as_user, db, monkeypatch, tmp_path):
     started = []
     monkeypatch.setattr(web, "start_script_job", lambda app, job_id, config: started.append(config))
     project_id, _ = _new(as_user)
-    res = as_user.post(f"/api/comic/{project_id}/render")
+    assert "Giọng Hạ Vy" in as_user.get(f"/review-truyen/{project_id}").get_data(as_text=True)
+    assert as_user.post(f"/api/comic/{project_id}/render", json={"voice": "mine"}).status_code == 400
+    res = as_user.post(f"/api/comic/{project_id}/render", json={"voice": "havy"})
     job = db.session.get(Job, res.get_json()["job_id"])
     assert res.status_code == 202 and job.segment_count == 2 and job.translate_cost_usd > 0
     assert as_user.post(f"/api/comic/{project_id}/render").status_code == 409   # đang dựng
@@ -188,6 +190,7 @@ def test_render_and_delete(ready, as_user, db, monkeypatch, tmp_path):
 
     # Dựng thật bằng giọng giả để chắc cấu hình gửi đi dùng được.
     config = started[0]
+    assert config.tts_voice == job.tts_voice == "havy"
     config.output_dir = tmp_path
 
     def fake_tts(self, segments):

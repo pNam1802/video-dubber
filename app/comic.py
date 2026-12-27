@@ -101,7 +101,8 @@ def page():
 @login_required
 def editor(project_id: int):
     project = _get(project_id)
-    return render_template("comic.html", project=_state(project), projects=[], max_files=MAX_FILES, max_chars=comic.MAX_ROW_CHARS)
+    return render_template("comic.html", project=_state(project), projects=[], voices=VOICES,
+                           max_files=MAX_FILES, max_chars=comic.MAX_ROW_CHARS)
 
 
 # ── API ──────────────────────────────────────────────────────
@@ -230,6 +231,10 @@ def _clean_rows(raw, project: ComicProject) -> list[dict]:
     return rows
 
 
+#: Giọng đọc chọn được khi dựng (khoá của TTS_VOICES["vieneu"]), giọng đầu là mặc định.
+VOICES = {"female": "Nora", "havy": "Hạ Vy"}
+
+
 @bp.put("/api/comic/<int:project_id>/rows")
 @login_required
 def save_rows(project_id: int):
@@ -263,13 +268,17 @@ def render(project_id: int):
     if not quota.allowed:
         return _error(quota.reason, 429)
 
+    voice = _body().get("voice") or "female"
+    if not isinstance(voice, str) or voice not in VOICES:
+        return _error("Giọng đọc này không có, hãy chọn lại.")
+
     folder, used = _folder(project) / "pages", {image for s in sentences for image, _ in s["shots"]}
     pictures = {str(p["n"]): {"path": str(folder / f"{p['n']:04}.jpg"), "box": p["box"], "focus": p["focus"]}
                 for p in project.pages if p["n"] in used}
     job = Job(
         user_id=current_user.id, kind=JobKind.SCRIPT, status=JobStatus.QUEUED, progress=1,
         message="Đã nhận lời kể, đang khởi tạo tác vụ...", source_filename=project.title,
-        tts_engine="vieneu", tts_voice="female", source_language="vi", target_language="vi",
+        tts_engine="vieneu", tts_voice=voice, source_language="vi", target_language="vi",
         subtitle_mode="target", segment_count=len(sentences), translate_cost_usd=project.ai_cost_usd or None,
     )
     db.session.add(job)
@@ -286,7 +295,7 @@ def render(project_id: int):
     db.session.commit()
     job_id = job.id
     start_script_job(app, job_id, DubbingConfig(
-        tts_engine="vieneu", tts_voice="female", target_language="vi", subtitle_mode="target",
+        tts_engine="vieneu", tts_voice=voice, target_language="vi", subtitle_mode="target",
         script_images="comic", comic={"shots": [s["shots"] for s in sentences], "pictures": pictures}))
     return jsonify({"job_id": job_id, "url": url_for("main.job_detail", job_id=job_id)}), 202
 

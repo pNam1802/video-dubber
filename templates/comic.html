@@ -14,7 +14,7 @@
     <h2 class="font-headline-xl text-headline-xl text-on-surface">{{ project.title if project else 'Review truyện' }}</h2>
     {% if not project %}
     <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">
-      Tải ảnh một chương lên, AI xem ảnh và viết lời kể khớp từng ảnh. Bạn sửa lại cho vừa ý, rồi Nora đọc và dựng thành video.
+      Tải ảnh một chương lên, AI xem ảnh và viết lời kể khớp từng ảnh. Bạn sửa lại cho vừa ý, rồi chọn giọng đọc và dựng thành video.
     </p>
     {% endif %}
   </div>
@@ -87,10 +87,18 @@
   <section id="editor" class="hidden flex flex-col gap-md">
     <div class="sticky top-14 z-20 bg-background/95 backdrop-blur py-3 flex flex-wrap items-center justify-between gap-3">
       <p class="font-body-md text-body-md text-on-surface-variant"><span id="stats" class="tabular"></span> <span id="saved"></span></p>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <button id="deleteButton" type="button" class="btn-ghost">Xoá chương</button>
         <button id="rewriteButton" type="button" class="btn-secondary">Viết lại</button>
         <a id="videoLink" class="btn-secondary hidden">Xem video</a>
+        <select id="voice" class="input !w-auto !pr-10" aria-label="Giọng đọc">
+          {% for key, name in voices.items() %}
+          <option value="{{ key }}" data-preview="{{ asset('voices/vieneu/' ~ key ~ '.mp3') }}">Giọng {{ name }}</option>
+          {% endfor %}
+        </select>
+        <button id="voicePreview" type="button" class="btn-icon" title="Nghe thử giọng" aria-label="Nghe thử giọng">
+          <span class="material-symbols-outlined text-[20px]">play_circle</span>
+        </button>
         <button id="renderButton" type="button" class="btn-primary">
           <span class="material-symbols-outlined text-[20px]">movie</span>Dựng video
         </button>
@@ -418,11 +426,24 @@
     } catch (error) { Nora.toast(error.message, "error"); }
   });
 
+  // Nhớ giọng chọn lần trước trên trình duyệt này.
+  const voice = $("voice"), sample = new Audio();
+  try { voice.value = localStorage.getItem("comicVoice") || voice.value; } catch (e) { /* bị chặn lưu */ }
+  if (!voice.value) voice.selectedIndex = 0;
+  voice.addEventListener("change", function () {
+    sample.pause();
+    try { localStorage.setItem("comicVoice", voice.value); } catch (e) { /* bị chặn lưu */ }
+  });
+  $("voicePreview").addEventListener("click", function () {
+    sample.src = voice.selectedOptions[0].dataset.preview;
+    sample.play().catch(() => Nora.toast("Không phát được giọng nghe thử.", "error"));
+  });
+
   $("renderButton").addEventListener("click", async function () {
     this.disabled = true;
     try {
       await save();
-      const job = await call("POST", "/" + project.id + "/render");
+      const job = await call("POST", "/" + project.id + "/render", { voice: voice.value });
       location.href = job.url;
     } catch (error) {
       Nora.toast(error.message, "error");
