@@ -14,20 +14,15 @@
     <h2 class="font-headline-xl text-headline-xl text-on-surface">{{ project.title if project else 'Review truyện' }}</h2>
     {% if not project %}
     <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">
-      Tải ảnh một chương lên, AI xem ảnh và viết lời kể khớp từng ảnh. Bạn sửa lại cho vừa ý, rồi chọn giọng đọc và dựng thành video.
+      Tải ảnh truyện lên, AI xem ảnh và viết lời kể khớp từng ảnh. Bạn sửa lại cho vừa ý, rồi chọn giọng đọc và dựng thành video.
     </p>
     {% endif %}
   </div>
 
   {# ── Tải ảnh ─────────────────────────────────────────── #}
   <form id="uploadForm" class="card flex flex-col gap-md {% if project and project.status != 'uploading' %}hidden{% endif %}">
-    <div {% if project %}class="hidden"{% endif %}>
-      <label class="field-label" for="title">Tên chương</label>
-      <input id="title" class="input" maxlength="200" required value="{{ project.title if project else '' }}"
-        placeholder="Ví dụ: Vua đòi nợ, chương 1">
-    </div>
     <div>
-      <label class="field-label" for="files">Ảnh của chương (JPG, PNG, WebP, tối đa {{ max_files }} ảnh)</label>
+      <label class="field-label" for="files">Ảnh truyện (JPG, PNG, WebP, tối đa {{ max_files }} ảnh)</label>
       <input id="files" type="file" multiple accept=".jpg,.jpeg,.png,.webp" class="input" required>
       <p id="filesNote" class="font-label-sm text-label-sm tracking-normal text-on-surface-variant mt-1.5">
         Chọn tất cả ảnh trong thư mục cùng lúc. Thứ tự lấy theo tên file: 1, 2, 3...
@@ -44,15 +39,20 @@
         Truyện gốc tiếng nào cũng được. Lời kể, giọng đọc và phụ đề theo ngôn ngữ bạn chọn.
       </p>
     </div>
-    <div>
-      <label class="field-label" for="hint">Ghi chú cho AI (không bắt buộc)</label>
-      <textarea id="hint" class="input" rows="3" maxlength="3000"
-        placeholder="Tên nhân vật muốn dùng, chuyện chương trước, cách xưng hô...">{{ project.hint if project else '' }}</textarea>
-    </div>
     <details>
-      <summary class="cursor-pointer font-body-md text-body-md text-on-surface">Tôi đã có sẵn lời kể</summary>
-      <textarea id="script" class="input mt-2" rows="8"
-        placeholder="Dán lời kể vào đây, mỗi cảnh một đoạn. AI giữ nguyên lời và chỉ chọn ảnh cho từng câu.">{{ project.script if project else '' }}</textarea>
+      <summary class="cursor-pointer font-body-md text-body-md text-on-surface">Tuỳ chọn thêm</summary>
+      <div class="flex flex-col gap-md mt-md">
+        <div>
+          <label class="field-label" for="hint">Ghi chú cho AI</label>
+          <textarea id="hint" class="input" rows="3" maxlength="3000"
+            placeholder="Tên nhân vật muốn dùng, chuyện chương trước, cách xưng hô...">{{ project.hint if project else '' }}</textarea>
+        </div>
+        <div>
+          <label class="field-label" for="script">Lời kể có sẵn</label>
+          <textarea id="script" class="input" rows="8"
+            placeholder="Dán lời kể vào đây, mỗi cảnh một đoạn. AI giữ nguyên lời và chỉ chọn ảnh cho từng câu.">{{ project.script if project else '' }}</textarea>
+        </div>
+      </div>
     </details>
     <label class="flex items-start gap-2 font-body-md text-body-md text-on-surface-variant">
       <input id="rights" type="checkbox" required class="mt-1 accent-primary">
@@ -202,7 +202,7 @@
     if (files.length > MAX_FILES) return Nora.toast("Mỗi chương tối đa " + MAX_FILES + " ảnh, hãy chia làm hai phần.", "error");
     $("uploadButton").disabled = uploading = true;
     try {
-      if (!project) project = await call("POST", "", { title: $("title").value });
+      if (!project) project = await call("POST", "", {});
       const id = project.id;
       for (let at = 0; at < files.length;) {
         $("uploadText").textContent = "Đang tải ảnh " + at + "/" + files.length + "...";
