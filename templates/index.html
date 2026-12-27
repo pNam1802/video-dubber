@@ -1139,7 +1139,10 @@
     // Đích là tiếng Anh: HoaiMy/NamMinh đổi sang giọng bản xứ cùng khoá
     // (config.settings.TTS_VOICES_BY_LANGUAGE) — file nghe thử là giọng Việt nên ẩn.
     const VOICE_LABELS_BY_LANGUAGE = {
-      en: { "edge-tts": { female: "Aria — nữ (Mỹ)", male: "Guy — nam (Mỹ)" }, gtts: { female: "Mặc định (English)" } }
+      en: { "edge-tts": { female: "Aria — nữ (Mỹ)", male: "Guy — nam (Mỹ)" }, gtts: { female: "Mặc định (English)" } },
+      ja: { "edge-tts": { female: "Nanami — nữ (Nhật)", male: "Keita — nam (Nhật)" }, gtts: { female: "Mặc định (tiếng Nhật)" } },
+      zh: { "edge-tts": { female: "Xiaoxiao — nữ (Trung)", male: "Yunxi — nam (Trung)" }, gtts: { female: "Mặc định (tiếng Trung)" } },
+      ko: { "edge-tts": { female: "SunHi — nữ (Hàn)", male: "InJoon — nam (Hàn)" }, gtts: { female: "Mặc định (tiếng Hàn)" } }
     };
     // Engine chỉ đọc được vài ngôn ngữ (config.settings.TTS_ENGINE_LANGUAGES).
     const ENGINE_LANGUAGES = {{ tts_engine_languages | tojson }};

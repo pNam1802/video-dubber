@@ -180,9 +180,9 @@ def test_render_and_delete(ready, as_user, db, monkeypatch, tmp_path):
     started = []
     monkeypatch.setattr(web, "start_script_job", lambda app, job_id, config: started.append(config))
     project_id, _ = _new(as_user)
-    assert "Giọng Hạ Vy" in as_user.get(f"/review-truyen/{project_id}").get_data(as_text=True)
-    assert as_user.post(f"/api/comic/{project_id}/render", json={"voice": "mine"}).status_code == 400
-    res = as_user.post(f"/api/comic/{project_id}/render", json={"voice": "havy"})
+    for voice in ("vieneu:mine", "edge-tts:female", "havy", ["x"]):   # chưa có mẫu, sai ngôn ngữ, không có
+        assert as_user.post(f"/api/comic/{project_id}/render", json={"voice": voice}).status_code == 400
+    res = as_user.post(f"/api/comic/{project_id}/render", json={"voice": "vieneu:havy"})
     job = db.session.get(Job, res.get_json()["job_id"])
     assert res.status_code == 202 and job.segment_count == 2 and job.translate_cost_usd > 0
     assert as_user.post(f"/api/comic/{project_id}/render").status_code == 409   # đang dựng
@@ -227,6 +227,62 @@ def test_background_is_the_part_being_told(tmp_path):
     for focus, channel in ((0.2, 2), (0.9, 0)):
         pixel = comic.frame({"path": str(tmp_path / "1.png"), "box": [0, 3000], "focus": focus}, 0).getpixel((100, 540))
         assert pixel[channel] > 100 and pixel[2 - channel] < 20
+
+
+def test_every_voice_exists_and_can_be_previewed(ready, as_user, app):
+    from config.settings import TTS_VOICES, tts_engine_supports
+    from core.tts_engine import TTSEngine
+
+    assert set(web.VOICES) == set(comic.LANGUAGES) == set(comic.CHARS_PER_SECOND)
+    for language, voices in web.VOICES.items():
+        for voice, _ in voices:
+            engine, key = voice.split(":")
+            assert key in TTS_VOICES[engine] and tts_engine_supports(engine, language), voice
+            if engine == "edge-tts":
+                assert TTSEngine(engine=engine, voice=key, language=language).voice_name.startswith(language)
+    project_id, _ = _new(as_user)
+    html = as_user.get(f"/review-truyen/{project_id}").get_data(as_text=True)
+    shown = json.loads(re.search(r"const VOICES = (\{.*?\}), SPEEDS", html).group(1))
+    assert all(v["preview"] for voices in shown.values() for v in voices)
+    assert not any(v["id"].endswith(":mine") for voices in shown.values() for v in voices)
+
+
+def test_story_in_another_language(ready, as_user, db, monkeypatch):
+    prompts, started = [], []
+
+    class Japanese(FakeAsk):
+        def __call__(self, content, vision):
+            if vision:
+                return super().__call__(content, vision)
+            prompts.append(content[0]["text"])
+            return json.dumps({"scenes": [[{"t": "「金部長」は混雑した店に入り、一番安いラーメンを二つ頼んだのであった", "i": [2, 3]}]]})
+
+    monkeypatch.setattr(comic, "DeepSeek", Japanese)
+    monkeypatch.setattr(web, "start_script_job", lambda app, job_id, config: started.append(config))
+    project_id, res = _new(as_user, language="ja")
+    assert "entirely in Japanese" in prompts[0]
+    assert [r["text"] for r in res.get_json()["rows"]] == ["金部長は混雑した店に入り、", "一番安いラーメンを二つ頼んだのであった。"]
+    assert as_user.post(f"/api/comic/{project_id}/render", json={"voice": "vieneu:female"}).status_code == 400
+    job = db.session.get(Job, as_user.post(f"/api/comic/{project_id}/render").get_json()["job_id"])
+    assert (job.tts_engine, job.target_language, started[0].target_language) == ("edge-tts", "ja", "ja")
+    assert TranscriptSegment.query.filter_by(job_id=job.id).one().text_target == "金部長は混雑した店に入り、一番安いラーメンを二つ頼んだのであった。"
+    assert as_user.post(f"/api/comic/{project_id}/write", json={"language": "xx"}).status_code == 400
+    # Không gửi ngôn ngữ thì giữ ngôn ngữ đang có.
+    assert as_user.post(f"/api/comic/{project_id}/write", json={}).get_json()["language"] == "ja"
+
+
+def test_japanese_script_and_subtitles_split_without_spaces(monkeypatch):
+    assert [s for s, _ in comic.split_story("彼は笑った。そして去った！終わり", "ja")] == ["彼は笑った。", "そして去った！", "終わり"]
+
+    class Font:
+        getlength = staticmethod(lambda text: 46 * len(text))
+
+    monkeypatch.setattr(comic, "_font", lambda language="vi": Font)
+    text = "彼は店に入り、" + "あ" * 60 + "。"
+    chunks = comic.subtitle_chunks(text, "ja")
+    assert "".join(chunks) == text and all(46 * len(c) <= comic.SUB_WIDTH * 1.8 + 46 for c in chunks)
+    lines = comic.subtitle_lines("あ" * 26 + "、" + "い" * 14, "ja")
+    assert len(lines) == 2 and lines[1][0] != "、" and "".join(lines) == "あ" * 26 + "、" + "い" * 14
 
 
 def test_stale_work_can_restart(ready, as_user, db):

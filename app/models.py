@@ -559,6 +559,8 @@ class ComicProject(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
     title = db.Column(db.String(200), nullable=False)
+    #: Ngôn ngữ lời kể (khoá của core/comic.LANGUAGES).
+    language = db.Column(db.String(5), nullable=False, default="vi", server_default="vi")
     #: Ghi chú cho AI: tên nhân vật, chuyện chương trước.
     hint = db.Column(db.Text, nullable=False, default="", server_default="")
     #: Lời kể người dùng tự viết; trống = AI viết.

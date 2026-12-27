@@ -115,6 +115,10 @@ def _voice_preview_urls() -> dict[str, dict[str, str]]:
         if path.is_file():
             version = _file_version(path, path.stat().st_size)
             urls.setdefault(engine, {})[key] = url_for("static", filename=f"voices/{name}", v=version)
+    # Giọng edge-tts bản xứ: khoá "<ngôn ngữ>_<giọng>" (core/voice_previews.NATIVE_TEXTS).
+    for path in PREVIEW_DIR.glob("edge-tts/??_*.mp3"):
+        version = _file_version(path, path.stat().st_size)
+        urls.setdefault("edge-tts", {})[path.stem] = url_for("static", filename=f"voices/edge-tts/{path.name}", v=version)
     for engine, language in CLONE_SAMPLE_LANGUAGE.items():
         if current_user.has_voice_sample_in(language):
             urls.setdefault(engine, {})["mine"] = voice_sample_url(current_user, language)
