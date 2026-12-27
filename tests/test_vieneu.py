@@ -30,6 +30,15 @@ def test_vieneu_default_voice_is_nora_clone(tmp_path):
     assert TTSEngine(engine="vieneu", voice="ngochuyen", tts_dir=tmp_path)._vieneu_args() == ("Ngọc Huyền", None)
 
 
+def test_vieneu_havy_clones_its_own_sample(monkeypatch, tmp_path):
+    from core import tts_engine
+
+    sample = tmp_path / "havy.wav"   # mẫu thật không nằm trong git
+    sample.write_bytes(b"RIFFhavy")
+    monkeypatch.setitem(tts_engine.BUNDLED_VIENEU_REFS, "@havy", sample)
+    assert TTSEngine(engine="vieneu", voice="havy", tts_dir=tmp_path)._vieneu_args() == (None, b"RIFFhavy")
+
+
 def test_vieneu_mine_reads_user_sample(tmp_path):
     sample = tmp_path / "me.wav"
     sample.write_bytes(b"RIFFme")

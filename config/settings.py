@@ -119,6 +119,7 @@ TTS_VOICES: dict[str, dict[str, str]] = {
 	# CLONE tu file mau, con lai la giong co san cua VieNeu.
 	"vieneu": {
 		"female": "@nora",          # giong mac dinh cua Nora, xem NORA_VOICE_REF
+		"havy": "@havy",            # giong review truyen clone tu mau khach gui, xem HAVY_VOICE_REF
 		"ngochuyen": "Ngọc Huyền",
 		"quynhanh": "Quỳnh Anh",
 		"myduyen": "Mỹ Duyên",
@@ -162,6 +163,11 @@ def tts_engine_supports(engine: str, language: str) -> bool:
 # File mau cua giong mac dinh "Nora": VieNeu clone tu mot doan giong do chinh
 # VieNeu tao ra (khong phai giong nguoi that).
 NORA_VOICE_REF = ROOT_DIR / "core" / "voices" / "nora.wav"
+# Giong "Ha Vy" (nu, review truyen): mau khach gui 27/12/2026, khach xac nhan co
+# quyen dung. Chon trong 24 doan 6-8 giay (VieNeu chi doc 8 giay dau), -20 dBFS.
+# File KHONG nam trong git (repo cong khai): chi co tren may deploy, `modal deploy`
+# dong goi thang tu thu muc nay.
+HAVY_VOICE_REF = ROOT_DIR / "core" / "voices" / "havy.wav"
 # Giong ke chuyen tieng Anh mac dinh cua Chatterbox: 13,7 giay giong ke tom
 # tat phim (khong nhac nen, chu du an co quyen dung), chu du an nghe va chon
 # trong 3 doan ung vien, chuan hoa -18 LUFS. Thay mau cu 10 giay (chi ~6 giay
