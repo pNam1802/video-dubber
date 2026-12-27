@@ -440,6 +440,7 @@ def sentences_of(rows: List[dict]) -> List[dict]:
 # ── Bước 3: dựng hình ────────────────────────────────────────
 W, H, FPS = 1920, 1080, 25
 FRAME_W = 940                 # bề ngang cột tranh; hai bên là chính ảnh đó làm mờ
+BACK_BLUR, BACK_LIGHT = 4, 0.68   # nền: đủ mờ để không tranh chỗ với tranh chính, đủ sáng để vẫn nhận ra truyện
 ZOOM, FADE, MIN_SHOT = 0.035, 9, 1.5
 SUB_H, SUB_WIDTH, SUB_CHARS = 170, 1250, 72
 FONT_FILE = Path(__file__).parent / "fonts" / "BeVietnamPro-Bold.ttf"
@@ -525,15 +526,22 @@ def timeline(sentences: List[dict], timings: List[Tuple[float, float]], total: f
 
 
 @lru_cache(maxsize=2)
-def _picture(path: str, top: int, bottom: int):
-    """(nền mờ 1920x1080, tranh đã phóng vừa cột)."""
+def _picture(path: str, top: int, bottom: int, focus: float):
+    """(nền mờ 1920x1080 lấy quanh chỗ đang kể, tranh đã phóng vừa cột)."""
     from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
     with Image.open(path) as opened:
         image = opened.convert("RGB")
     image = image.crop((0, top, image.width, bottom))
-    back = ImageOps.fit(image, (W // 4, H // 4)).filter(ImageFilter.GaussianBlur(9)).resize((W, H), Image.BICUBIC)
-    back = ImageEnhance.Brightness(back).enhance(0.42)
+    # Bỏ lề hai bên trang, kẻo nền có dải trắng ở mép khung hình.
+    side = round(image.width * 0.07)
+    art = image.crop((side, 0, image.width - side, image.height))
+    # fit() căn theo phần thừa, nên đổi từ vị trí trên ảnh sang tỉ lệ của phần thừa.
+    band = art.width * H / W
+    spare = image.height - band
+    center = min(max((focus * image.height - band / 2) / spare, 0.0), 1.0) if spare > 0 else 0.5
+    back = ImageOps.fit(art, (W // 4, H // 4), centering=(0.5, center)).filter(ImageFilter.GaussianBlur(BACK_BLUR))
+    back = ImageEnhance.Brightness(back.resize((W, H), Image.BICUBIC)).enhance(BACK_LIGHT)
     x0 = (W - FRAME_W) // 2
     ImageDraw.Draw(back).rectangle((x0 - 4, -5, x0 + FRAME_W + 3, H + 5), outline=(12, 12, 12), width=4)
     scale = max(FRAME_W / image.width, H * 1.06 / image.height)
@@ -544,7 +552,7 @@ def frame(picture: dict, moment: float):
     """Một khung hình 1920x1080; ``moment`` 0-1 là tiến độ của lượt ảnh (phóng nhẹ)."""
     from PIL import Image
 
-    back, image = _picture(picture["path"], *picture["box"])
+    back, image = _picture(picture["path"], *picture["box"], picture["focus"])
     zoom = 1 + ZOOM * moment
     width, height = FRAME_W / zoom, H / zoom
     top = min(max(picture["focus"] * image.height - H * 0.42, 0), image.height - H)

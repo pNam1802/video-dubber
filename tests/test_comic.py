@@ -219,6 +219,16 @@ def test_render_and_delete(ready, as_user, db, monkeypatch, tmp_path):
     assert db.session.get(ComicProject, project_id) is None and not (web.COMIC_DIR / str(project_id)).exists()
 
 
+def test_background_is_the_part_being_told(tmp_path):
+    """Trang dài: nền hai bên là chính đoạn tranh đang kể, đủ sáng để nhận ra, không phải khúc giữa trang."""
+    page = Image.new("RGB", (600, 3000), (0, 0, 200))
+    page.paste((200, 0, 0), (0, 2000, 600, 3000))
+    page.save(tmp_path / "1.png")
+    for focus, channel in ((0.2, 2), (0.9, 0)):
+        pixel = comic.frame({"path": str(tmp_path / "1.png"), "box": [0, 3000], "focus": focus}, 0).getpixel((100, 540))
+        assert pixel[channel] > 100 and pixel[2 - channel] < 20
+
+
 def test_stale_work_can_restart(ready, as_user, db):
     from datetime import timedelta
 
